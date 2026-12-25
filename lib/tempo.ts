@@ -18,3 +18,7 @@ export function oreTra(a: string, b: string) {
   const ms = (x: string) => Date.parse(x.replace(' ', 'T') + ':00Z');
   return (ms(b) - ms(a)) / 3600000;
 }
+
+/** Entro questo tempo anche un operatore puo' riaprire una ricerca chiusa per sbaglio. */
+export const ORE_RIAPERTURA = 24;
+export const riapribile = (chiusaIl: string | null) => !!chiusaIl && oreTra(chiusaIl, adesso()) <= ORE_RIAPERTURA;

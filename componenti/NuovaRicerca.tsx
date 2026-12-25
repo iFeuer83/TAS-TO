@@ -2,13 +2,13 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { creaRicerca } from '@/app/azioni';
-import type { Ricerca } from '@/lib/dati';
 import Modulo from './Modulo';
 
 const PIEMONTE = /\((TO|VC|NO|CN|AT|AL|BI|VB)\)$/;
 const semplice = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export default function NuovaRicerca({ ricerche, ora }: { ricerche: Ricerca[]; ora: string }) {
+export type Nota = { id: number; comune: string; stato: string; apribile: boolean; riapribile: boolean; dettagli: string };
+export default function NuovaRicerca({ ricerche, ora }: { ricerche: Nota[]; ora: string }) {
   const [comuni, setComuni] = useState<string[]>([]);
   const [fuori, setFuori] = useState(false);
   const [comune, setComune] = useState('');
@@ -35,8 +35,8 @@ export default function NuovaRicerca({ ricerche, ora }: { ricerche: Ricerca[]; o
         <div className="avviso">
           <strong>In questo comune esiste già una ricerca. È la stessa?</strong>
           {uguali.map(r => (
-            <p key={r.id}><Link className="bottone" href={`/ricerca/${r.id}`}>Continua questa</Link>{' '}
-              {r.localita ? `${r.localita}, ` : ''}relazione {r.numero_relazione ? `${r.numero_relazione}/${r.anno_relazione}` : 'mancante'}, iniziata il {r.inizio?.slice(0, 10).split('-').reverse().join('/')} ({r.stato})</p>
+            <p key={r.id}>{r.apribile ? <><Link className="bottone" href={`/ricerca/${r.id}`}>{r.stato === 'aperta' ? 'Continua questa' : 'Apri'}</Link> {r.dettagli} ({r.stato})</>
+              : r.riapribile ? 'Chiusa da poco: puoi riaprirla da "Chiuse di recente", in questa pagina.' : 'Già chiusa: se è la stessa, chiedi a un admin di riaprirla.'}</p>
           ))}
         </div>
       )}

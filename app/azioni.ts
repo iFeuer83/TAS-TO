@@ -8,7 +8,7 @@ import { leggi, scrivi } from '@/lib/db';
 import { leggiCoordinate } from '@/lib/luogo';
 import { ricerca, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
-import { adesso } from '@/lib/tempo';
+import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
 
@@ -156,8 +156,11 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   redirect('/');
 }
 export async function riapriRicerca(f: FormData): Promise<Esito> {
-  const u = await richiediUtente(true);
+  const u = await richiediUtente();
   const id = numero(f, 'id');
+  const [r] = await leggi<{ chiusa_il: string | null }>("SELECT chiusa_il FROM ricerche WHERE id = ? AND stato = 'chiusa'", [id]);
+  if (!r) return { errore: 'Questa ricerca non è chiusa.' };
+  if (u.ruolo !== 'admin' && !riapribile(r.chiusa_il)) return { errore: `Sono passate più di ${ORE_RIAPERTURA} ore: può riaprirla solo un admin.` };
   await scrivi([{ sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] }, traccia(u, 'ricerca riaperta', id)]);
   aggiorna();
   redirect(`/ricerca/${id}`);
