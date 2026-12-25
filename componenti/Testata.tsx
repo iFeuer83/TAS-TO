@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { leggi } from '@/lib/db';
 import { luogo } from '@/lib/luogo';
 import Icona from './Icona';
-import { AvvisiMeteo } from './Meteo';
+import { AvvisiMeteo, MeteoTestata } from './Meteo';
 import { esci } from '@/app/azioni';
 import type { Utente } from '@/lib/auth';
 import type { Ricerca } from '@/lib/dati';
@@ -16,9 +16,10 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
       <div className="riga">
         <Link href="/" className="marchio"><img src="/logo.png" alt="" width={52} height={52} /><span>Gestionale TAS-TO<small>Comando Vigili del Fuoco Torino</small><small>© by F.R.</small></span></Link>
         {ricerca && <Link href="/" className="bottone cambia">Tutte le ricerche</Link>}
-        {ricerca && <span className="titolo">{ricerca.comune}{ricerca.localita && `, ${ricerca.localita}`}{ricerca.stato === 'chiusa' && ' (chiusa)'}</span>}
+        {ricerca && <span className="titolo" title={`${ricerca.comune}${ricerca.localita ? `, ${ricerca.localita}` : ''}`}>{ricerca.comune}{ricerca.localita && `, ${ricerca.localita}`}{ricerca.stato === 'chiusa' && ' (chiusa)'}</span>}
         {ricerca && <Link href={`/ricerca/${ricerca.id}${q}#relazione`} className="relazione"><i className={`led ${ricerca.numero_relazione ? 'verde' : 'manca'}`} />
           {ricerca.numero_relazione ? `Relazione ${ricerca.numero_relazione}/${ricerca.anno_relazione}` : 'N. relazione mancante'}</Link>}
+        {p && <MeteoTestata luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} href={`/ricerca/${ricerca!.id}/meteo${q}`} />}
         <span className="utente">{utente.nome}{utente.ruolo === 'admin' && <Link href="/utenti">Utenti</Link>}
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>

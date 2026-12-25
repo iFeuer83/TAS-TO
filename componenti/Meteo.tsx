@@ -19,6 +19,19 @@ function usaMeteo({ lat, lon }: Luogo) {
   return { ore, errore, adesso };
 }
 
+/** Riquadro nella testata: tempo attuale, criticita', alba e tramonto. */
+export function MeteoTestata({ luogo, fuori, href }: { luogo: Luogo; fuori: number; href: string }) {
+  const { ore, errore, adesso } = usaMeteo(luogo);
+  if (!adesso) return null;
+  const ora = ore ? daOra(ore, adesso)[0] : undefined, l = luce(adesso.slice(0, 10), luogo), buio = avvisoBuio(adesso, luogo, fuori);
+  const lista = [...(buio ? [buio] : []), ...(ore ? avvisi(ore, adesso) : [])], forte = lista.some(a => a.forte);
+  return <Link href={href} className="meteo-testata" title={lista.length ? lista.map(a => a.titolo).join(', ') : 'Meteo e luce'}>
+    {ora ? <span className="tempo"><Icona di={cielo(ora.codice)[0]} lato={36} /><strong>{Math.round(ora.temp)}°</strong><span className="nascosto">{cielo(ora.codice)[1]}</span></span> : <span className="tempo assente">{errore || ore ? 'Meteo n.d.' : '…'}</span>}
+    {lista.length > 0 && <span className={`allarme ${forte ? 'pulsa' : ''}`}><Icona di="attenzione" lato={26} />{lista.length === 1 ? '1 avviso' : `${lista.length} avvisi`}</span>}
+    <span className="alba"><Icona di="alba" lato={24} /><span className="nascosto">Alba</span>{l.alba}</span>
+    <span className="tramonto"><Icona di="tramonto" lato={24} /><span className="nascosto">Tramonto</span>{l.tramonto}</span></Link>;
+}
+
 /** Striscia sotto la testata, visibile in tutte le schede della ricerca. */
 export function AvvisiMeteo({ luogo, fuori, href }: { luogo: Luogo; fuori: number; href: string }) {
   const { ore, errore, adesso } = usaMeteo(luogo);

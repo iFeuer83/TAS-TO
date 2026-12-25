@@ -20,6 +20,8 @@ const DISEGNI: Record<string, ReactNode> = {
   gruppo: <><circle cx="14" cy="17" r="6" fill={P} /><path d="M7 16a7 7 0 0 1 14 0z" fill={B} /><path d="M2 38c0-9 5-13 12-13s12 4 12 13z" fill={B} /><circle cx="33" cy="15" r="7" fill={P} /><path d="M25 14a8 8 0 0 1 16 0z" fill={R} /><path d="M19 41c0-11 6-16 14-16s14 5 14 16z" fill={A} /></>,
   civile: <><rect x="9" y="22" width="30" height="21" rx="7" fill={M} /><path d="M9 44c0-11 6-16 15-16s15 5 15 16z" fill={V} /><path d="M17 29v15M31 29v15" {...linea(M, 3.5)} /><path d="M20 28l4 5 4-5z" fill={W} /><circle cx="24" cy="18" r="9" fill={P} /><path d="M14.5 18C13 9 18 6 24 6s11 3 9.5 12c-1-4-3-5.5-5-6-4 2-8 2-11 1-1.5 1-2.5 3-3 5z" fill="#5b3a24" /><path d="M20.5 22.5q3.5 2.5 7 0" {...linea(N, 1.5)} /></>,
   sole: <><circle cx="24" cy="24" r="10" fill={G} /><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38" {...linea(A, 3.5)} /></>,
+  alba: <><path d="M12 34a12 12 0 0 1 24 0z" fill="#fff1a8" /><path d="M3 35h42M24 15V4M19 9l5-5 5 5M9 20l3 3M39 20l-3 3" {...linea('#fff1a8', 3.5)} /></>,
+  tramonto: <><path d="M12 34a12 12 0 0 1 24 0z" fill="#ff9d3c" /><path d="M3 35h42M24 4v11M19 10l5 5 5-5M9 20l3 3M39 20l-3 3" {...linea('#ff9d3c', 3.5)} /></>,
   variabile: <><circle cx="17" cy="17" r="9" fill={G} /><path d="M17 2v3M2 17h3M6.5 6.5l2 2M27.5 6.5l-2 2" {...linea(A)} /><path d="M14 40a8 8 0 0 1 0-16 11 11 0 0 1 21-2 9 9 0 0 1 1 18z" fill={S} /></>,
   nuvola: <path d="M12 38a10 10 0 0 1 0-20 13 13 0 0 1 25-2 11 11 0 0 1 0 22z" fill={S} />,
   pioggia: <><path d="M12 28a9 9 0 0 1 0-18 12 12 0 0 1 23-2 10 10 0 0 1 1 20z" fill={S} /><path d="M14 33l-3 9M24 33l-3 9M34 33l-3 9" {...linea(B, 3.5)} /></>,
