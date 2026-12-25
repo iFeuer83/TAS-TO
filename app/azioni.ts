@@ -150,12 +150,14 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     traccia(u, 'ricerca chiusa', id)
   ]);
   aggiorna();
+  redirect('/');
 }
 export async function riapriRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const id = numero(f, 'id');
   await scrivi([{ sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] }, traccia(u, 'ricerca riaperta', id)]);
   aggiorna();
+  redirect(`/ricerca/${id}`);
 }
 
 /* ---------- Soccorritori ---------- */

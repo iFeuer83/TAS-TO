@@ -18,6 +18,7 @@ const DISEGNI: Record<string, ReactNode> = {
   antenna: <><path d="M24 18L15 44M24 18l9 26M18.5 34h11" {...linea(N)} /><circle cx="24" cy="15" r="4" fill={R} /><path d="M16 23a11 11 0 0 1 0-16M32 23a11 11 0 0 0 0-16M10 28a19 19 0 0 1 0-26M38 28a19 19 0 0 0 0-26" {...linea(B, 2.5)} /></>,
   casco: <><path d="M7 30C7 18 14 9 24 9s17 9 17 21z" fill={N} /><path d="M20 9h8v21h-8z" fill={G} /><rect x="3" y="28" width="42" height="7" rx="3.5" fill={N} /><path d="M24 14l6 3v5c0 4-3 6-6 7-3-1-6-3-6-7v-5z" fill={R} /></>,
   gruppo: <><circle cx="14" cy="17" r="6" fill={P} /><path d="M7 16a7 7 0 0 1 14 0z" fill={B} /><path d="M2 38c0-9 5-13 12-13s12 4 12 13z" fill={B} /><circle cx="33" cy="15" r="7" fill={P} /><path d="M25 14a8 8 0 0 1 16 0z" fill={R} /><path d="M19 41c0-11 6-16 14-16s14 5 14 16z" fill={A} /></>,
+  civile: <><rect x="9" y="22" width="30" height="21" rx="7" fill={M} /><path d="M9 44c0-11 6-16 15-16s15 5 15 16z" fill={V} /><path d="M17 29v15M31 29v15" {...linea(M, 3.5)} /><path d="M20 28l4 5 4-5z" fill={W} /><circle cx="24" cy="18" r="9" fill={P} /><path d="M14.5 18C13 9 18 6 24 6s11 3 9.5 12c-1-4-3-5.5-5-6-4 2-8 2-11 1-1.5 1-2.5 3-3 5z" fill="#5b3a24" /><path d="M20.5 22.5q3.5 2.5 7 0" {...linea(N, 1.5)} /></>,
   scarpone: <><path d="M12 5h15v15c0 4 4 5 9 6 6 1 9 4 9 9H8c0-7 4-10 4-16z" fill={M} /><path d="M12 5h15v5H12z" fill={G} /><path d="M27 15h-6M28 20h-6M31 24l-5 2" {...linea(W, 2)} /><path d="M7 35h39v4a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill={N} /></>,
   orologio: <><rect x="20" y="2" width="8" height="5" rx="1.5" fill={N} /><circle cx="24" cy="26" r="18" fill={A} /><circle cx="24" cy="26" r="13" fill={W} /><path d="M24 17v9l6 4" {...linea(N, 3.5)} /></>,
   sede: <><path d="M3 21L24 6l21 15z" fill={R} /><rect x="7" y="21" width="34" height="21" fill="#ead9c4" /><rect x="11" y="27" width="16" height="15" fill={R} /><path d="M11 32h16M11 37h16" {...linea(W, 1.5)} /><rect x="31" y="27" width="6" height="7" fill={C} /></>,
@@ -30,7 +31,7 @@ const DISEGNI: Record<string, ReactNode> = {
 /** Dalla sigla di squadra o dalla specializzazione al disegno. */
 const VOCI: Record<string, string> = {
   SA: 'salvagente', PORTO: 'ancora', SAPR: 'drone', SMZ: 'maschera', FLU: 'gommone', SAF: 'moschettone', ELI: 'elicottero', CINO: 'cane', SAR: 'soccorritore',
-  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', ALTRI: 'gruppo',
+  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', ALTRI: 'civile',
   SOMMOZZATORI: 'maschera', FLUVIALI: 'gommone', ELICOTTERO: 'elicottero', CINOFILI: 'cane'
 };
 export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: number }) {

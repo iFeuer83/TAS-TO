@@ -9,8 +9,10 @@ export type Sospesa = { id: string; nominativo: string; motivi: string | null; p
 
 const CAMPI = 'id, ricerca_id, nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza, da_controllare, motivi';
 
-export const ricerche = () => leggi<Ricerca & { presenti: number }>(
-  `SELECT r.id, r.comune, r.localita, r.numero_relazione, r.anno_relazione, r.stato,
+export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number; squadre: number; chiusa_il: string | null }>(
+  `SELECT r.id, r.comune, r.localita, r.numero_relazione, r.anno_relazione, r.stato, r.chiusa_il,
+     (SELECT COUNT(*) FROM presenze WHERE ricerca_id = r.id AND scartata = 0) totale,
+     (SELECT COUNT(*) FROM squadre WHERE ricerca_id = r.id) squadre,
      (SELECT MIN(inizio) FROM turni WHERE ricerca_id = r.id) inizio,
      (SELECT COUNT(*) FROM presenze WHERE ricerca_id = r.id AND partenza IS NULL AND scartata = 0) presenti
    FROM ricerche r ORDER BY r.stato, r.id DESC`);
