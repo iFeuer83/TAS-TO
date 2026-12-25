@@ -1,12 +1,13 @@
 import { redirect } from 'next/navigation';
 import { accedi } from '../azioni';
 import { utenteCorrente } from '@/lib/auth';
+import { Scena } from '@/componenti/Icona';
 import Modulo from '@/componenti/Modulo';
 export const dynamic = 'force-dynamic';
 export default async function Login() {
   if (await utenteCorrente()) redirect('/');
   return (
-    <main className="login">
+    <><main className="login">
       <img src="/logo.png" alt="Vigili del Fuoco, Topografia Applicata al Soccorso" width={150} height={150} />
       <div className="nome"><h1>Gestionale TAS-TO</h1><p>Comando Vigili del Fuoco Torino<br /><small>© by F.R.</small></p></div>
       <Modulo azione={accedi} avviso="">
@@ -14,5 +15,5 @@ export default async function Login() {
         <label>Password <input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="primario">Entra</button>
       </Modulo>
-    </main>);
+    </main><Scena /></>);
 }

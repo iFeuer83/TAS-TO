@@ -4,6 +4,7 @@ import { risolviPartenza, salvaPresenza, togliPresenza } from '@/app/azioni';
 import type { Presenza, Sospesa } from '@/lib/dati';
 import { durata, eFuori, nomeSquadra, oltreLimite, ORE_BATTUTA, oreBattuta, type Squadra } from '@/lib/squadre';
 import { dataOra, oraBreve, perInput } from '@/lib/tempo';
+import Icona from './Icona';
 import Modulo from './Modulo';
 
 const parole = (s: string) => s.split(/\s+/);
@@ -34,12 +35,12 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
   const conta = { tutti: righe.length, presenti: righe.filter(ucl).length, fuori: righe.filter(fuori).length, partiti: righe.filter(via).length, oltre: righe.filter(oltre).length, controllare: righe.filter(r => r.da_controllare).length };
   const scelta = (nome: string, voci: string[], v?: string | null) => (
     <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
-  const riquadri = [['tutti', 'Totale'], ['presenti', 'All\'UCL'], ['fuori', 'In battuta'], ['oltre', `In battuta da più di ${ORE_BATTUTA} ore`], ['partiti', 'Rientrati in sede'], ['controllare', 'Da controllare']] as const;
+  const riquadri = [['tutti', 'Totale', 'gruppo'], ['presenti', 'All\'UCL', 'ucl'], ['fuori', 'In battuta', 'scarpone'], ['oltre', `In battuta da più di ${ORE_BATTUTA} ore`, 'orologio'], ['partiti', 'Rientrati in sede', 'sede'], ['controllare', 'Da controllare', 'attenzione']] as const;
   return (<>
     <div className="intestazione">
       {dati}
-      <div className="contatori solo-schermo">{riquadri.map(([k, titolo]) => (
-        <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
+      <div className="contatori solo-schermo">{riquadri.map(([k, titolo, disegno]) => (
+        <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><Icona di={disegno} lato={46} /><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
     </div>
     {comandi}
     {sospese.length > 0 && !bloccato && (
@@ -64,7 +65,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
         <tr key={r.id} className={`${r.da_controllare ? 'controllare' : ''} ${r.partenza ? 'partito' : ''}`}>
           <td className="num">{r.n}</td>
           <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <small className={`solo-schermo ${oltre(r) ? 'oltre' : 'fuori'}`}>{fuori(r) ? `In battuta con ${nomeSquadra(diChi.get(r.id)!)} da ${durata(oreBattuta(diChi.get(r.id)!, adesso))}` : `Pronto con ${nomeSquadra(diChi.get(r.id)!)}`}{fuori(r) && r.partenza && ', ma ha registrato la partenza'}</small>}</td>
-          <td>{r.ente}</td><td>{r.specializzazione}</td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
+          <td>{r.ente}</td><td><span className="spec"><Icona di={r.specializzazione} lato={24} />{r.specializzazione}</span></td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
           <td className="num">{oraBreve(r.arrivo, giorno)}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
           <td className="solo-schermo">{!bloccato && <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button>}</td>
         </tr>))}

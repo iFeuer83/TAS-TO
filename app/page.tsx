@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Aggiorna from '@/componenti/Aggiorna';
+import { Scena } from '@/componenti/Icona';
 import NuovaRicerca from '@/componenti/NuovaRicerca';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
@@ -16,7 +17,7 @@ export default async function Home() {
         <span>dal {dataOra(x.inizio)}</span><span>{x.presenti} presenti</span>
         <span><i className={`led ${x.numero_relazione ? 'verde' : 'manca'}`} /> {x.numero_relazione ? `Relazione ${x.numero_relazione}/${x.anno_relazione}` : 'N. relazione mancante'}</span></Link></li>))}</ul></section>;
   };
-  return (<><Testata utente={utente} /><Aggiorna /><main>
+  return (<><Testata utente={utente} /><Aggiorna /><Scena /><main>
     {attesa.length > 0 && <p className="avviso"><strong>{attesa.length} registrazioni in attesa.</strong> Apri una ricerca, o creane una nuova, per assegnarle.</p>}
     {gruppo('aperta', 'Ricerche aperte')}
     <NuovaRicerca ricerche={tutte} ora={perInput(adesso())} />

@@ -1,4 +1,5 @@
 import Aggiorna from '@/componenti/Aggiorna';
+import Icona from '@/componenti/Icona';
 import Intestazione from '@/componenti/Intestazione';
 import SceltaTurno from '@/componenti/SceltaTurno';
 import { Stato, Tappa } from '@/componenti/Squadre';
@@ -22,7 +23,7 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
       <tbody>{tutte.map(s => { const c = s.componenti; return (
         <tr key={s.id} className={oltreLimite(s, ora) ? 'oltre' : ''}>
           <td className="solo-schermo num"><Stato s={s} adesso={ora} />{r.stato === 'aperta' && <Tappa s={s} ricercaId={r.id} />}</td>
-          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td><strong>{nomeSquadra(s)}</strong></td><td>{s.missione}</td>
+          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td><span className="spec"><Icona di={s.tipo} lato={28} /><strong>{nomeSquadra(s)}</strong></span></td><td>{s.missione}</td>
           <td>{s.uscita ? 'X' : ''}</td><td>{s.rientro ? 'X' : ''}</td><td>{c.length}</td>
           <td>{c.filter(x => x.gps).map(x => nomeGps(x.gps)).join(', ')}</td><td>{c.filter(x => x.gps).length}</td><td>{c[0]?.radio}</td><td>{c.filter(x => x.radio).length}</td>
           <td>{c[0]?.nominativo}</td><td>{c[0]?.ente}</td>{TAPPE.map(([k]) => <td key={k} className="num">{oraBreve(s[k], t.inizio)}</td>)}<td>{s.note}</td>

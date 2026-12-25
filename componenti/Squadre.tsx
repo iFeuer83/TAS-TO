@@ -4,6 +4,7 @@ import { eliminaSquadra, salvaOrari, salvaSquadra, segnaTappa } from '@/app/azio
 import type { Presenza } from '@/lib/dati';
 import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeGps, nomeSquadra, oltreLimite, oreBattuta, PROPRIO, prossima, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
 import { dataOra, oraBreve, perInput } from '@/lib/tempo';
+import Icona from './Icona';
 import Modulo from './Modulo';
 
 type Base = { ricercaId: number; giorno: string; adesso: string; bloccato: boolean };
@@ -26,7 +27,7 @@ function altri(m: Missione | undefined, s?: Squadra) { return m?.passaggi.filter
 const racconta = (p: Missione['passaggi'][number]) => `${p.squadra} ${p.rientro ? `il ${dataOra(p.uscita).slice(0, 5)}${p.esito ? ` (${p.esito})` : ''}` : p.uscita ? '(fuori adesso)' : '(in preparazione)'}`;
 
 export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, turnoId, giorno, adesso, bloccato }: Base & { squadre: Squadra[]; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; turnoId: number }) {
-  const [aperta, setAperta] = useState<{ s?: Squadra; copia?: Squadra; cosa: 'dati' | 'orari' } | null>(null);
+  const [aperta, setAperta] = useState<{ s?: Squadra; cosa: 'dati' | 'orari' } | null>(null);
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
   const chiudi = () => setAperta(null);
@@ -35,7 +36,7 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
     {!squadre.length && <p className="scheda vuoto">Nessuna squadra in questo turno.</p>}
     <div className="squadre">{squadre.map(s => (
       <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''}`}>
-        <header><h2>{nomeSquadra(s)} <small>{s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
+        <header><Icona di={s.tipo} lato={52} /><h2>{nomeSquadra(s)} <small>{s.missione && <Icona di={s.missione[0]} lato={18} />} {s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
         {altri(missioni.find(m => m.id === s.missione_id), s).length > 0 && <p className="nota">{s.missione} assegnata anche a: {altri(missioni.find(m => m.id === s.missione_id), s).map(racconta).join(', ')}</p>}
         <ol>{s.componenti.map((c, i) => <li key={c.presenza_id}><strong>{c.nominativo}</strong>{i === 0 && <em> team leader</em>}<small>{[c.ente, c.specializzazione, c.gps && `GPS ${nomeGps(c.gps)}`, c.radio && `radio ${c.radio}`].filter(Boolean).join(', ')}</small></li>)}</ol>
         {!s.rientro && !s.componenti.some(c => c.gps) && <p className="avviso">Manca il GPS: senza, la squadra non può uscire.</p>}
@@ -44,13 +45,12 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
         <div className="comandi">
           {!bloccato && <><Tappa s={s} ricercaId={ricercaId} />
             <button onClick={() => setAperta({ s, cosa: 'orari' })}>Orari ed esito</button>
-            <button onClick={() => setAperta({ s, cosa: 'dati' })}>Modifica</button>
-            {s.rientro && <button onClick={() => setAperta({ copia: s, cosa: 'dati' })}>Nuova squadra, stesse persone</button>}</>}
+            <button onClick={() => setAperta({ s, cosa: 'dati' })}>Modifica</button></>}
           <a className="bottone" href={`/ricerca/${ricercaId}/squadre/${s.id}`}>Modulo da stampare</a>
         </div>
       </section>))}</div>
     <dialog ref={finestra} onClose={chiudi} aria-label="Squadra">
-      {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? `nuova${aperta.copia?.id ?? ''}`} s={aperta.s} copia={aperta.copia} missioni={missioni} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
+      {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? 'nuova'} s={aperta.s} missioni={missioni} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
       {aperta?.cosa === 'orari' && aperta.s && <Modulo azione={salvaOrari} fatto={chiudi}>
         <h2>{nomeSquadra(aperta.s)}, orari ed esito</h2>
         <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={aperta.s.id} />
@@ -64,10 +64,10 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
 }
 
 type Riga = { id: string; nome: string; gps: string; radio: string };
-function Dati({ s, copia, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; copia?: Squadra; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
-  const [tipo, setTipo] = useState((s ?? copia)?.tipo ?? 'SAR');
+function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
+  const [tipo, setTipo] = useState(s?.tipo ?? 'SAR');
   const [numero, setNumero] = useState(s ? s.numero ?? '' : null);
-  const [righe, setRighe] = useState<Riga[]>((s ?? copia)?.componenti.filter(c => s || liberi.some(p => p.id === c.presenza_id)).map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
+  const [righe, setRighe] = useState<Riga[]>(s?.componenti.map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
   const [cerca, setCerca] = useState('');
   const [mission, setMission] = useState(String(s?.missione_id ?? ''));
   const prossimo = Math.max(0, ...missioni.map(m => Number(m.nome.slice(1)))) + 1;
@@ -82,15 +82,14 @@ function Dati({ s, copia, missioni, liberi, numeri, ricercaId, turnoId, chiudi }
       <h2>{s ? nomeSquadra(s) : 'Nuova squadra'}</h2>
       <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="turno_id" value={turnoId} /><input type="hidden" name="id" value={s?.id ?? ''} />
       <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
+      <div className="sigle" role="radiogroup" aria-label="Sigla squadra">{TIPI.map(t => <label key={t}><input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} /><Icona di={t} lato={38} />{t}</label>)}</div>
       <div className="campi">
-        <label>Sigla squadra <select name="tipo" value={tipo} onChange={e => setTipo(e.target.value)}>{TIPI.map(t => <option key={t}>{t}</option>)}</select></label>
         <label>Numero <input name="numero" type="number" min={1} required value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
         <label>Mission assegnata <select name="missione" value={mission} onChange={e => setMission(e.target.value)}><option value="">Da assegnare</option>
           <optgroup label="Nuova">{MISSIONI.map(([k, n]) => <option key={k} value={`nuova:${k}`}>{k}{prossimo} ({k === 'P' ? 'nuovo' : 'nuova'} {n.toLowerCase()})</option>)}</optgroup>
           {missioni.length > 0 && <optgroup label="Già esistenti">{missioni.map(m => <option key={m.id} value={m.id}>{m.nome}{altri(m, s).length > 0 && `, ${altri(m, s).map(racconta).join(', ')}`}</option>)}</optgroup>}</select></label>
       </div>
       {passati.length > 0 && <p className="avviso">Questa mission è già stata assegnata a: {passati.map(racconta).join(', ')}. Confermando, la squadra la ripeterà.</p>}
-      {copia && <p className="nota">Stesse persone di {nomeSquadra(copia)}, con un nome nuovo.{righe.length < copia.componenti.length && ' Chi manca non è più disponibile o è stato tolto.'}</p>}
       <h3>Componenti ({righe.length} di {MAX_COMPONENTI})</h3>
       {!righe.length && <p className="nota">Il primo che scegli è il team leader. Serve almeno un GPS per squadra.</p>}
       {righe.map((r, i) => <div key={r.id} className="componente">

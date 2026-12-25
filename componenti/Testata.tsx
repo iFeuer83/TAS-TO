@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Icona from './Icona';
 import { esci } from '@/app/azioni';
 import type { Utente } from '@/lib/auth';
 import type { Ricerca } from '@/lib/dati';
@@ -16,11 +17,8 @@ export default function Testata({ utente, ricerca, attiva, turno }: { utente: Ut
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>
       {ricerca && <nav>
-        <Link href={`/ricerca/${ricerca.id}${q}`} aria-current={attiva === 'gestione' ? 'page' : undefined}>Gestione ricerca</Link>
-        <Link href={`/ricerca/${ricerca.id}/elenco${q}`} aria-current={attiva === 'elenco' ? 'page' : undefined}>Elenco soccorritori</Link>
-        <Link href={`/ricerca/${ricerca.id}/squadre${q}`} aria-current={attiva === 'squadre' ? 'page' : undefined}>Composizione squadre</Link>
-        <Link href={`/ricerca/${ricerca.id}/riepilogo${q}`} aria-current={attiva === 'riepilogo' ? 'page' : undefined}>Riepilogo squadre</Link>
-        {['Riepilogo turno'].map(x => <span key={x} title="In arrivo nella prossima versione">{x}</span>)}
+        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno']] as const).map(([k, via, disegno, nome]) =>
+          <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>);
 }
