@@ -26,3 +26,5 @@ ALTER TABLE ricerche ADD COLUMN ritrovata_dove TEXT;
 ALTER TABLE ricerche ADD COLUMN ritrovata_squadra INTEGER REFERENCES squadre(id);
 ALTER TABLE ricerche ADD COLUMN ritrovata_altri TEXT;
 ALTER TABLE ricerche ADD COLUMN note_chiusura TEXT;
+CREATE TABLE IF NOT EXISTS cronologico (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, chi TEXT NOT NULL, come TEXT CHECK (come IN ('P','T','R')), evento TEXT NOT NULL, coordinate1 TEXT, coordinate2 TEXT, annullata INTEGER NOT NULL DEFAULT 0, inserita_da TEXT NOT NULL, inserita_il TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_cronologico ON cronologico (ricerca_id, quando);

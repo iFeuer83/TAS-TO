@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
-import { leggiCoordinate } from '@/lib/luogo';
+import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
 import { ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { CODICI, MOTIVI } from '@/lib/esito';
@@ -99,7 +99,7 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   const id = numero(f, 'id');
   if (!await aperta(id)) return { errore: CHIUSA };
   const coord = testo(f, 'coordinate');
-  if (coord && !leggiCoordinate(coord)) return { errore: 'Coordinate non valide: scrivi latitudine e longitudine decimali, per esempio 45.0703, 7.6869.' };
+  if (coord && !leggiCoordinate(coord)) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
   const { rel, anno } = x;
@@ -171,7 +171,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     if (!CODICI.some(([k]) => k === codice)) return { errore: 'Indica il codice delle condizioni della persona.' };
     if (!il) return { errore: 'Indica data e ora del ritrovamento.' };
     if (il > adesso()) return { errore: 'L\'ora del ritrovamento è nel futuro.' };
-    if (dove && !leggiCoordinate(dove)) return { errore: 'Coordinate non valide: scrivi latitudine e longitudine decimali, per esempio 45.0703, 7.6869.' };
+    if (dove && !leggiCoordinate(dove)) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
     if (!sq && !altri) return { errore: 'Indica chi ha ritrovato la persona.' };
     if (sq && !(await squadra(sq, id))?.uscita) return { errore: 'La squadra scelta non risulta uscita in questa ricerca.' };
     trovata = [Number(codice), il, dove, sq, sq ? null : altri];
@@ -421,6 +421,34 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
   return scriviOrari(u, id, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
 }
 
+/* ---------- Cronologico ---------- */
+
+export async function salvaEvento(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = testo(f, 'chi'), come = testo(f, 'come');
+  const evento = String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim();
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  if (!q) return { errore: 'Indica data e ora.' };
+  if (q > adesso()) return { errore: 'La data e l\'ora sono nel futuro.' };
+  if (!chi || !evento) return { errore: 'Indica chi e che cosa è successo.' };
+  if (come && !['P', 'T', 'R'].includes(come)) return { errore: 'Scegli come è arrivata l\'informazione.' };
+  const valori = [q, chi, come, evento, testo(f, 'coordinate1'), testo(f, 'coordinate2')];
+  if (id) {
+    const [prima] = await leggi('SELECT quando, chi, come, evento, coordinate1, coordinate2 FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
+    if (!prima) return { errore: 'Evento non trovato o annullato.' };
+    await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ? WHERE id = ? AND ricerca_id = ?', args: [...valori, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
+  } else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il) VALUES (?,?,?,?,?,?,?,?,?)', args: [...valori, rid, u.nome, adesso()] }]);
+  aggiorna();
+}
+/** Un registro non si cancella: la riga resta, barrata. */
+export async function annullaEvento(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  await scrivi([{ sql: 'UPDATE cronologico SET annullata = 1 WHERE id = ? AND ricerca_id = ?', args: [id, rid] }, traccia(u, 'evento annullato', id)]);
+  aggiorna();
+}
+
 /* ---------- Simulazione (solo admin) ---------- */
 
 export async function creaSimulazione(f: FormData): Promise<Esito> {
@@ -446,7 +474,7 @@ export async function eliminaSimulazione(f: FormData): Promise<Esito> {
   await scrivi([
     { sql: 'UPDATE ricerche SET ritrovata_squadra = NULL WHERE prova = ?', args: [id] },
     { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${sue})`, args: [id] },
-    ...['squadre', 'missioni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${sue}`, args: [id] })),
+    ...['cronologico', 'squadre', 'missioni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${sue}`, args: [id] })),
     { sql: 'DELETE FROM presenze WHERE simulazione_id = ?', args: [id] }, { sql: 'DELETE FROM arrivi_prova WHERE simulazione_id = ?', args: [id] },
     { sql: `DELETE FROM turni WHERE ricerca_id ${sue}`, args: [id] }, { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
     { sql: 'DELETE FROM simulazioni WHERE id = ?', args: [id] }, traccia(u, 'simulazione eliminata', id)
