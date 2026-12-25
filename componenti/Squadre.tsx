@@ -1,0 +1,97 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { eliminaSquadra, salvaOrari, salvaSquadra, segnaTappa } from '@/app/azioni';
+import type { Presenza } from '@/lib/dati';
+import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeMissione, nomeSquadra, oltreLimite, oreBattuta, prossima, TAPPE, TIPI, type Squadra } from '@/lib/squadre';
+import { oraBreve, perInput } from '@/lib/tempo';
+import Modulo from './Modulo';
+
+type Base = { ricercaId: number; giorno: string; adesso: string; bloccato: boolean };
+
+export function Tappa({ s, ricercaId }: { s: Squadra; ricercaId: number }) {
+  const p = prossima(s);
+  if (!p) return null;
+  return <Modulo azione={segnaTappa} avviso="" className="tappa"><input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={s.id} />
+    <button className="primario" name="tappa" value={p[0]}>{p[1]} ora</button></Modulo>;
+}
+export function Stato({ s, adesso }: { s: Squadra; adesso: string }) {
+  if (s.rientro) return <span className="stato rientrata">Rientrata</span>;
+  if (!s.uscita) return <span className="stato">Pronta</span>;
+  const testo = s.termine_battuta ? 'In rientro, battuta di' : s.inizio_battuta ? 'In battuta da' : 'Uscita da';
+  return <span className={`stato ${oltreLimite(s, adesso) ? 'oltre pulsa' : 'fuori'}`}>{testo} {durata(oreBattuta(s, adesso))}</span>;
+}
+
+export default function Squadre({ squadre, liberi, numeri, ricercaId, turnoId, giorno, adesso, bloccato }: Base & { squadre: Squadra[]; liberi: Presenza[]; numeri: Record<string, number>; turnoId: number }) {
+  const [aperta, setAperta] = useState<{ s?: Squadra; cosa: 'dati' | 'orari' } | null>(null);
+  const finestra = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
+  const chiudi = () => setAperta(null);
+  return (<>
+    {!bloccato && <p className="solo-schermo"><button className="primario" onClick={() => setAperta({ cosa: 'dati' })}>Nuova squadra</button> <span className="nota">{liberi.length} soccorritori disponibili</span></p>}
+    {!squadre.length && <p className="scheda vuoto">Nessuna squadra in questo turno.</p>}
+    <div className="squadre">{squadre.map(s => (
+      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''}`}>
+        <header><h2>{nomeSquadra(s)} <small>Mission {nomeMissione(s)}</small></h2><Stato s={s} adesso={adesso} /></header>
+        <ol>{s.componenti.map((c, i) => <li key={c.presenza_id}><strong>{c.nominativo}</strong>{i === 0 && <em> team leader</em>}<small>{[c.ente, c.specializzazione, c.gps && `GPS ${c.gps}`, c.radio && `radio ${c.radio}`].filter(Boolean).join(', ')}</small></li>)}</ol>
+        {!s.componenti[0]?.radio && !s.rientro && <p className="avviso">Manca l&apos;ID radio del team leader.</p>}
+        <dl>{TAPPE.map(([k, t]) => <div key={k}><dt>{t}</dt><dd>{oraBreve(s[k], giorno) || '–'}</dd></div>)}</dl>
+        {(s.esito || s.note) && <p>{s.esito && <strong>Esito: {s.esito}. </strong>}{s.note}</p>}
+        <div className="comandi">
+          {!bloccato && <><Tappa s={s} ricercaId={ricercaId} />
+            <button onClick={() => setAperta({ s, cosa: 'orari' })}>Orari ed esito</button>
+            <button onClick={() => setAperta({ s, cosa: 'dati' })}>Modifica</button></>}
+          <a className="bottone" href={`/ricerca/${ricercaId}/squadre/${s.id}`}>Modulo da stampare</a>
+        </div>
+      </section>))}</div>
+    <dialog ref={finestra} onClose={chiudi} aria-label="Squadra">
+      {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? 'nuova'} s={aperta.s} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
+      {aperta?.cosa === 'orari' && aperta.s && <Modulo azione={salvaOrari} fatto={chiudi}>
+        <h2>{nomeSquadra(aperta.s)}, orari ed esito</h2>
+        <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={aperta.s.id} />
+        <div className="campi">{TAPPE.map(([k, t]) => <label key={k}>{t} <input type="datetime-local" name={k} defaultValue={perInput(aperta.s![k])} /></label>)}
+          <label>Esito <select name="esito" defaultValue={aperta.s.esito ?? ''}><option value="">Da definire</option><option value="battuta">Battuta</option><option value="non battuta">Non battuta</option></select></label>
+          <label className="intero">Note <textarea name="note" rows={3} defaultValue={aperta.s.note ?? ''} /></label></div>
+        <button className="primario">Salva</button> <button type="button" onClick={chiudi}>Annulla</button>
+      </Modulo>}
+    </dialog>
+  </>);
+}
+
+type Riga = { id: string; nome: string; gps: string; radio: string };
+function Dati({ s, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
+  const [tipo, setTipo] = useState(s?.tipo ?? 'SAR');
+  const [numero, setNumero] = useState(s ? s.numero ?? '' : null);
+  const [righe, setRighe] = useState<Riga[]>(s?.componenti.map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
+  const [cerca, setCerca] = useState('');
+  const cambia = (i: number, v: Partial<Riga>) => setRighe(righe.map((r, k) => (k === i ? { ...r, ...v } : r)));
+  const scelti = new Set(righe.map(r => r.id));
+  // Chi viene tolto dalla squadra torna subito tra i disponibili.
+  const tutti = [...(s?.componenti.map(c => ({ id: c.presenza_id, nominativo: c.nominativo, ente: c.ente, specializzazione: c.specializzazione })) ?? []), ...liberi];
+  const proposte = tutti.filter((p, i) => !scelti.has(p.id) && tutti.findIndex(x => x.id === p.id) === i && `${p.nominativo} ${p.ente} ${p.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
+  return (<>
+    <Modulo azione={salvaSquadra} fatto={chiudi}>
+      <h2>{s ? nomeSquadra(s) : 'Nuova squadra'}</h2>
+      <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="turno_id" value={turnoId} /><input type="hidden" name="id" value={s?.id ?? ''} />
+      <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
+      <div className="campi">
+        <label>Sigla squadra <select name="tipo" value={tipo} onChange={e => setTipo(e.target.value)}>{TIPI.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>Numero <input name="numero" value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
+        <label>Mission assegnata <select name="missione" defaultValue={s?.missione ?? ''}><option value="">–</option>{MISSIONI.map(m => <option key={m}>{m}</option>)}</select></label>
+      </div>
+      <h3>Componenti ({righe.length} di {MAX_COMPONENTI})</h3>
+      {!righe.length && <p className="nota">Il primo che scegli è il team leader.</p>}
+      {righe.map((r, i) => <div key={r.id} className="componente">
+        <span><strong>{i + 1}. {r.nome}</strong>{i === 0 ? <small>team leader</small> : <button type="button" className="testo" onClick={() => setRighe([r, ...righe.filter(x => x !== r)])}>Fai team leader</button>}</span>
+        <input placeholder="GPS" aria-label={`GPS di ${r.nome}`} value={r.gps} onChange={e => cambia(i, { gps: e.target.value })} />
+        <input placeholder={i === 0 ? 'ID radio (obbligatorio)' : 'ID radio'} aria-label={`Radio di ${r.nome}`} value={r.radio} onChange={e => cambia(i, { radio: e.target.value })} />
+        <button type="button" aria-label={`Togli ${r.nome}`} onClick={() => setRighe(righe.filter(x => x !== r))}>Togli</button></div>)}
+      {righe.length < MAX_COMPONENTI && <>
+        <input type="search" placeholder="Cerca tra i disponibili" aria-label="Cerca tra i disponibili" value={cerca} onChange={e => setCerca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
+        <div className="disponibili">{proposte.map(p => <button type="button" key={p.id} onClick={() => { setRighe([...righe, { id: p.id, nome: p.nominativo, gps: '', radio: '' }]); setCerca(''); }}>{p.nominativo}<small>{[p.ente, p.specializzazione].filter(Boolean).join(', ')}</small></button>)}
+          {!proposte.length && <p className="nota">Nessun soccorritore disponibile.</p>}</div></>}
+      <button className="primario">Salva squadra</button> <button type="button" onClick={chiudi}>Annulla</button>
+    </Modulo>
+    {s && !s.uscita && <Modulo azione={eliminaSquadra} fatto={chiudi} conferma={`Eliminare la squadra ${nomeSquadra(s)}? I componenti tornano disponibili.`}>
+      <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={s.id} /><button className="testo">Elimina squadra</button></Modulo>}
+  </>);
+}

@@ -7,3 +7,6 @@ CREATE INDEX IF NOT EXISTS idx_presenze_ricerca ON presenze (ricerca_id);
 ALTER TABLE presenze ADD COLUMN scartata INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS utenti (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, ruolo TEXT NOT NULL CHECK (ruolo IN ('operatore','admin')), attivo INTEGER NOT NULL DEFAULT 1, falliti INTEGER NOT NULL DEFAULT 0, bloccato_fino INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS modifiche (id INTEGER PRIMARY KEY, quando TEXT NOT NULL, utente TEXT NOT NULL, azione TEXT NOT NULL, riferimento TEXT, dettagli TEXT);
+CREATE TABLE IF NOT EXISTS squadre (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), turno_id INTEGER NOT NULL REFERENCES turni(id), progressivo INTEGER NOT NULL, tipo TEXT NOT NULL, numero TEXT, missione TEXT, uscita TEXT, inizio_battuta TEXT, termine_battuta TEXT, rientro TEXT, esito TEXT CHECK (esito IN ('battuta','non battuta')), note TEXT, UNIQUE (ricerca_id, progressivo));
+CREATE TABLE IF NOT EXISTS squadra_componenti (squadra_id INTEGER NOT NULL REFERENCES squadre(id), presenza_id TEXT NOT NULL REFERENCES presenze(id), posizione INTEGER NOT NULL, gps TEXT, radio TEXT, PRIMARY KEY (squadra_id, presenza_id));
+CREATE INDEX IF NOT EXISTS idx_componenti_presenza ON squadra_componenti (presenza_id);

@@ -1,5 +1,6 @@
 import 'server-only';
 import { leggi } from './db';
+import type { Componente, Squadra } from './squadre';
 
 export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; inizio: string | null };
 export type Turno = { id: number; ricerca_id: number; turno_tas: string | null; inizio: string; fine: string | null; telefono_pca: string | null; canale_uhf: string | null; canale_vhf: string | null; turno_servizio: string | null; funzionario: string | null; capo_turno: string | null; operatori_tas2: string | null };
@@ -55,3 +56,27 @@ export async function voci() {
   const v = await leggi<{ tipo: string; voce: string }>('SELECT DISTINCT tipo, voce FROM voci_modulo ORDER BY voce COLLATE NOCASE');
   return { enti: v.filter(x => x.tipo === 'ente').map(x => x.voce), spec: v.filter(x => x.tipo === 'spec').map(x => x.voce) };
 }
+
+const CAMPI_SQUADRA = 's.id, s.turno_id, s.progressivo, s.tipo, s.numero, s.missione, s.uscita, s.inizio_battuta, s.termine_battuta, s.rientro, s.esito, s.note';
+async function conComponenti(righe: Omit<Squadra, 'componenti'>[]): Promise<Squadra[]> {
+  if (!righe.length) return [];
+  const c = await leggi<Componente & { squadra_id: number }>(
+    `SELECT c.squadra_id, c.presenza_id, c.gps, c.radio, p.nominativo, p.grado, p.ente, p.specializzazione, p.cellulare
+     FROM squadra_componenti c JOIN presenze p ON p.id = c.presenza_id
+     WHERE c.squadra_id IN (${righe.map(() => '?').join(',')}) ORDER BY c.squadra_id, c.posizione`, righe.map(r => r.id));
+  return righe.map(r => ({ ...r, componenti: c.filter(x => x.squadra_id === r.id) }));
+}
+/** Squadre del turno, piu' quelle dei turni precedenti non rientrate prima del suo inizio. */
+export async function squadre(t: Turno, tutti: Turno[]) {
+  const prima = tutti.slice(0, tutti.findIndex(x => x.id === t.id)).map(x => x.id);
+  return conComponenti(await leggi(
+    `SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.ricerca_id = ? AND (s.turno_id = ?
+       ${prima.length ? `OR (s.turno_id IN (${prima.map(() => '?').join(',')}) AND (s.rientro IS NULL OR s.rientro > ?))` : ''})
+     ORDER BY s.progressivo`, [t.ricerca_id, t.id, ...(prima.length ? [...prima, t.inizio] : [])]));
+}
+export async function squadra(id: number, ricercaId: number) {
+  return (await conComponenti(await leggi(`SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.id = ? AND s.ricerca_id = ?`, [id, ricercaId])))[0] as Squadra | undefined;
+}
+/** Squadre non ancora rientrate, comprese quelle pronte ma non uscite. */
+export const squadreAttive = async (ricercaId: number) => conComponenti(await leggi(
+  `SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.ricerca_id = ? AND s.rientro IS NULL ORDER BY s.progressivo`, [ricercaId]));

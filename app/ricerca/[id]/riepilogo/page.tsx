@@ -1,0 +1,32 @@
+import Aggiorna from '@/componenti/Aggiorna';
+import Intestazione from '@/componenti/Intestazione';
+import SceltaTurno from '@/componenti/SceltaTurno';
+import { Stato, Tappa } from '@/componenti/Squadre';
+import Stampa from '@/componenti/Stampa';
+import Testata from '@/componenti/Testata';
+import { squadre } from '@/lib/dati';
+import { contesto } from '@/lib/pagina';
+import { nomeMissione, nomeSquadra, oltreLimite, TAPPE } from '@/lib/squadre';
+import { adesso, dataOra, oraBreve } from '@/lib/tempo';
+export const dynamic = 'force-dynamic';
+export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
+  const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
+  const tutte = await squadre(t, turni), ora = adesso();
+  return (<><Testata utente={utente} ricerca={r} attiva="riepilogo" turno={scelto} /><Aggiorna /><main className="ampio">
+    <div className="intestazione"><Intestazione titolo="Riepilogo squadre" r={r} t={t} /></div>
+    <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/riepilogo`} />
+    <p className="solo-schermo"><Stampa /></p>
+    <div className="scorri"><table className="gestionale">
+      <thead><tr><th rowSpan={2} className="solo-schermo">Situazione</th><th rowSpan={2}>Data</th><th rowSpan={2}>Sigla squadra</th><th rowSpan={2}>Mission</th><th colSpan={2}>Stato</th><th rowSpan={2}>Unità</th><th colSpan={2}>GPS</th><th colSpan={2}>Radio</th><th rowSpan={2}>Team leader</th><th rowSpan={2}>Ente / Amm.</th><th colSpan={4}>Orari</th><th rowSpan={2}>Note</th></tr>
+        <tr><th>Aperto</th><th>Chiuso</th><th>Sigle</th><th>Tot.</th><th>ID TL</th><th>Tot.</th>{TAPPE.map(([k, n]) => <th key={k}>{n}</th>)}</tr></thead>
+      <tbody>{tutte.map(s => { const c = s.componenti; return (
+        <tr key={s.id} className={oltreLimite(s, ora) ? 'oltre' : ''}>
+          <td className="solo-schermo num"><Stato s={s} adesso={ora} />{r.stato === 'aperta' && <Tappa s={s} ricercaId={r.id} />}</td>
+          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td><strong>{nomeSquadra(s)}</strong></td><td>{nomeMissione(s)}</td>
+          <td>{s.uscita ? 'X' : ''}</td><td>{s.rientro ? 'X' : ''}</td><td>{c.length}</td>
+          <td>{c.map(x => x.gps).filter(Boolean).join(' ')}</td><td>{c.filter(x => x.gps).length}</td><td>{c[0]?.radio}</td><td>{c.filter(x => x.radio).length}</td>
+          <td>{c[0]?.nominativo}</td><td>{c[0]?.ente}</td>{TAPPE.map(([k]) => <td key={k} className="num">{oraBreve(s[k], t.inizio)}</td>)}<td>{s.note}</td>
+        </tr>); })}
+        {!tutte.length && <tr><td colSpan={18} className="vuoto">Nessuna squadra in questo turno.</td></tr>}</tbody></table></div>
+  </main></>);
+}

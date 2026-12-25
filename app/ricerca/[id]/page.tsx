@@ -5,14 +5,16 @@ import InAttesa from '@/componenti/InAttesa';
 import Modulo from '@/componenti/Modulo';
 import SceltaTurno from '@/componenti/SceltaTurno';
 import Testata from '@/componenti/Testata';
-import { inAttesa, presenti } from '@/lib/dati';
+import { eFuori } from '@/lib/squadre';
+import { inAttesa, presenti, squadreAttive } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
 import { adesso, oreTra, perInput } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [attesa, qui] = await Promise.all([chiusa ? [] : inAttesa(), presenti(r.id)]);
+  const [attesa, qui, attive] = await Promise.all([chiusa ? [] : inAttesa(), presenti(r.id), squadreAttive(r.id)]);
+  const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;
   return (<><Testata utente={utente} ricerca={r} attiva="gestione" turno={scelto} /><Aggiorna /><main>
@@ -43,9 +45,9 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       {!chiusa && <button className="primario">Salva turno</button>}
     </Modulo>
     {!chiusa && <section className="scheda"><h2>Fine turno</h2>
-      <p>Risultano presenti {qui.length} soccorritori.</p>
+      <p>Risultano presenti {qui.length} soccorritori{inBattuta > 0 && <strong className="oltre"> e {inBattuta} squadre non ancora rientrate</strong>}.</p>
       <p><Link className="bottone" href={`/ricerca/${r.id}/cambio`}>Nuovo turno</Link></p>
-      <Modulo azione={chiudiRicerca} conferma={qui.length ? `Attenzione: ${qui.length} soccorritori risultano ancora presenti. Chiudere comunque la ricerca?` : 'Chiudere la ricerca?'}>
+      <Modulo azione={chiudiRicerca} conferma={qui.length ? `Attenzione: ${qui.length} soccorritori risultano ancora presenti${inBattuta ? ` e ${inBattuta} squadre non sono rientrate` : ''}. Chiudere comunque la ricerca?` : 'Chiudere la ricerca?'}>
         <input type="hidden" name="id" value={r.id} /><button>Chiudi ricerca</button></Modulo></section>}
   </main></>);
 }

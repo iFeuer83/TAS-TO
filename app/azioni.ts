@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
-import { ricerca, turni, presenti } from '@/lib/dati';
+import { ricerca, squadra, turni, presenti } from '@/lib/dati';
+import { MAX_COMPONENTI, MISSIONI, nomeSquadra, prossima, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { adesso } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
@@ -120,6 +121,8 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
     if (scelta === 'partito') {
       const ora = quando(f, `ora_${p.id}`);
       if (!ora || (p.arrivo && ora < p.arrivo)) return { errore: `Controlla l'ora di partenza di ${p.nominativo}.` };
+      const s = await inSquadra(p.id);
+      if (s) return { errore: fuoriCon(p.nominativo, s) };
       istr.push({ sql: 'UPDATE presenze SET partenza = ? WHERE id = ? AND partenza IS NULL', args: [ora, p.id] });
     } else if (scelta === 'verificare') {
       istr.push({ sql: 'UPDATE presenze SET da_controllare = 1, motivi = ? WHERE id = ?', args: [[p.motivi, 'verificare se è ancora presente'].filter(Boolean).join('; '), p.id] });
@@ -184,6 +187,8 @@ export async function salvaPresenza(f: FormData): Promise<Esito> {
   if (cellulare === undefined) return { errore: 'Il cellulare non è valido. Se non lo conosci, lascia vuoto.' };
   if (!arrivo) return { errore: 'Indica l\'ora di arrivo.' };
   if (partenza && partenza < arrivo) return { errore: 'La partenza è prima dell\'arrivo.' };
+  const s = id && partenza ? await inSquadra(id) : null;
+  if (s) return { errore: fuoriCon(nominativo, s) };
   const valori = [nominativo, testo(f, 'grado')?.toUpperCase() ?? null, testo(f, 'ente'), testo(f, 'specializzazione'), testo(f, 'provenienza'), cellulare, arrivo, partenza];
   if (id) {
     const [prima] = await leggi<Record<string, unknown>>('SELECT nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza FROM presenze WHERE id = ? AND ricerca_id = ?', [id, rid]);
@@ -208,6 +213,8 @@ export async function togliPresenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = testo(f, 'id');
   if (!await aperta(rid)) return { errore: CHIUSA };
+  const s = id && await inSquadra(id, false);
+  if (s) return { errore: `Fa parte della squadra ${s}: toglilo prima dalla squadra.` };
   await scrivi([{ sql: 'UPDATE presenze SET ricerca_id = NULL WHERE id = ? AND ricerca_id = ?', args: [id, rid] }, traccia(u, 'soccorritore tolto dalla ricerca', id ?? '')]);
   aggiorna();
 }
@@ -223,6 +230,8 @@ export async function risolviPartenza(f: FormData): Promise<Esito> {
     if (!presenza) return { errore: 'Scegli a chi si riferisce la partenza.' };
     const [p] = await leggi<{ arrivo: string | null }>('SELECT arrivo FROM presenze WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', [presenza, rid]);
     if (!p) return { errore: 'Questa persona risulta già partita.' };
+    const s = await inSquadra(presenza);
+    if (s) return { errore: fuoriCon('Questa persona', s) };
     if (!ora || (p.arrivo && ora < p.arrivo)) return { errore: `L'ora di partenza deve essere dopo l'arrivo (${p.arrivo?.slice(11)}).` };
     await scrivi([
       { sql: 'UPDATE presenze SET partenza = ?, risposta_partenza = ? WHERE id = ? AND partenza IS NULL', args: [ora, risposta, presenza] },
@@ -256,4 +265,98 @@ export async function modificaUtente(f: FormData): Promise<Esito> {
     await scrivi([{ sql: 'UPDATE utenti SET attivo = 1 - attivo WHERE id = ?', args: [id] }, traccia(u, 'utente attivato/disattivato', id)]);
   }
   aggiorna();
+}
+
+/* ---------- Squadre ---------- */
+
+/** Nome della squadra non rientrata di cui fa parte la persona, se c'e'. */
+async function inSquadra(presenza: string, soloFuori = true) {
+  const [s] = await leggi<{ tipo: string; numero: string | null }>(
+    `SELECT s.tipo, s.numero FROM squadre s JOIN squadra_componenti c ON c.squadra_id = s.id
+     WHERE c.presenza_id = ? ${soloFuori ? 'AND s.uscita IS NOT NULL AND s.rientro IS NULL' : ''} LIMIT 1`, [presenza]);
+  return s && nomeSquadra(s);
+}
+const fuoriCon = (nome: string, s: string) => `${nome} risulta ancora fuori con la squadra ${s}: registra prima il rientro della squadra.`;
+
+export async function salvaSquadra(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), tid = numero(f, 'turno_id'), id = numero(f, 'id'), tipo = testo(f, 'tipo') ?? '', num = testo(f, 'numero');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  if (!TIPI.includes(tipo)) return { errore: 'Scegli la sigla della squadra.' };
+  if (!id && !(await turni(rid)).some(t => t.id === tid)) return { errore: 'Turno non trovato.' };
+  const missione = testo(f, 'missione');
+  if (missione && !MISSIONI.includes(missione)) return { errore: 'Mission non valida.' };
+  const lista = JSON.parse(String(f.get('componenti') ?? '[]')) as { id: string; gps?: string; radio?: string }[];
+  if (!lista.length || lista.length > MAX_COMPONENTI) return { errore: `Una squadra ha da 1 a ${MAX_COMPONENTI} componenti.` };
+  const [gemella] = await leggi("SELECT 1 FROM squadre WHERE ricerca_id = ? AND tipo = ? AND COALESCE(numero,'') = ? AND id <> ?", [rid, tipo, num ?? '', id]);
+  if (gemella) return { errore: `Esiste già una squadra ${tipo} ${num ?? ''} in questa ricerca.` };
+  if (id && !await squadra(id, rid)) return { errore: 'Squadra non trovata.' };
+  const segni = lista.map(() => '?').join(',');
+  const persone = await leggi<{ id: string; nominativo: string; partenza: string | null }>(`SELECT id, nominativo, partenza FROM presenze WHERE ricerca_id = ? AND scartata = 0 AND id IN (${segni})`, [rid, ...lista.map(x => x.id)]);
+  if (persone.length !== lista.length) return { errore: 'Un componente non fa più parte della ricerca.' };
+  const gia = new Set(id ? (await squadra(id, rid))!.componenti.map(c => c.presenza_id) : []);
+  const partito = persone.find(p => p.partenza && !gia.has(p.id));
+  if (partito) return { errore: `${partito.nominativo} ha già lasciato l'UCL.` };
+  const [occupato] = await leggi<{ nominativo: string; tipo: string; numero: string | null }>(
+    `SELECT p.nominativo, s.tipo, s.numero FROM squadra_componenti c JOIN squadre s ON s.id = c.squadra_id JOIN presenze p ON p.id = c.presenza_id
+     WHERE s.rientro IS NULL AND s.id <> ? AND c.presenza_id IN (${segni}) LIMIT 1`, [id, ...lista.map(x => x.id)]);
+  // In una squadra gia' rientrata si puo' correggere chi c'era, anche se ora e' fuori con un'altra.
+  if (occupato && !(id && (await squadra(id, rid))!.rientro)) return { errore: `${occupato.nominativo} è già nella squadra ${nomeSquadra(occupato)}.` };
+  const pulito = (s?: string) => String(s ?? '').trim() || null;
+  const rif = id ? { sql: '?', args: [id] } : { sql: '(SELECT MAX(id) FROM squadre WHERE ricerca_id = ?)', args: [rid] };
+  await scrivi([
+    id ? { sql: 'UPDATE squadre SET tipo = ?, numero = ?, missione = ? WHERE id = ? AND ricerca_id = ?', args: [tipo, num, missione, id, rid] }
+      : { sql: `INSERT INTO squadre (ricerca_id, turno_id, progressivo, tipo, numero, missione)
+          SELECT ?, id, (SELECT COALESCE(MAX(progressivo), 0) + 1 FROM squadre WHERE ricerca_id = ?), ?, ?, ? FROM turni WHERE id = ? AND ricerca_id = ?`, args: [rid, rid, tipo, num, missione, tid, rid] },
+    ...(id ? [{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }] : []),
+    ...lista.map((x, i) => ({ sql: `INSERT INTO squadra_componenti (squadra_id, presenza_id, posizione, gps, radio) VALUES (${rif.sql}, ?, ?, ?, ?)`, args: [...rif.args, x.id, i + 1, pulito(x.gps), pulito(x.radio)] })),
+    traccia(u, id ? 'squadra modificata' : 'squadra creata', id || rid, { tipo, num, lista })
+  ]);
+  aggiorna();
+}
+
+export async function eliminaSquadra(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  const s = await squadra(id, rid);
+  if (!s || s.uscita) return { errore: 'Si può eliminare solo una squadra mai uscita.' };
+  await scrivi([{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }, { sql: 'DELETE FROM squadre WHERE id = ?', args: [id] }, traccia(u, 'squadra eliminata', id, s)]);
+  aggiorna();
+}
+
+function controllaOrari(o: Orari) {
+  if (!o.uscita && TAPPE.some(([k]) => o[k])) return 'Manca l\'ora di uscita dal PCA.';
+  const messi = TAPPE.filter(([k]) => o[k]);
+  for (let i = 1; i < messi.length; i++) if (o[messi[i][0]]! < o[messi[i - 1][0]]!) return `${messi[i][1]} è prima di ${messi[i - 1][1]}.`;
+}
+async function scriviOrari(u: Utente, id: number, o: Orari, altro?: { esito: string | null; note: string | null }): Promise<Esito> {
+  const errore = controllaOrari(o);
+  if (errore) return { errore };
+  await scrivi([{ sql: `UPDATE squadre SET uscita = ?, inizio_battuta = ?, termine_battuta = ?, rientro = ?${altro ? ', esito = ?, note = ?' : ''} WHERE id = ?`, args: [...TAPPE.map(([k]) => o[k]), ...(altro ? [altro.esito, altro.note] : []), id] },
+    traccia(u, 'orari squadra', id, o)]);
+  aggiorna();
+}
+export async function segnaTappa(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), tappa = f.get('tappa');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  const s = await squadra(id, rid);
+  // Un doppio clic non deve segnare anche la tappa successiva.
+  if (!s || prossima(s)?.[0] !== tappa) return { errore: 'Orario già registrato.' };
+  return scriviOrari(u, id, { ...s, [tappa as Tappa]: adesso() });
+}
+export async function salvaOrari(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  const s = await squadra(id, rid);
+  if (!s) return { errore: 'Squadra non trovata.' };
+  const o = Object.fromEntries(TAPPE.map(([k]) => [k, quando(f, k)])) as Orari;
+  if (s.rientro && !o.rientro) for (const c of s.componenti) {
+    const altra = await leggi<{ tipo: string; numero: string | null }>('SELECT s.tipo, s.numero FROM squadre s JOIN squadra_componenti c ON c.squadra_id = s.id WHERE c.presenza_id = ? AND s.rientro IS NULL AND s.id <> ?', [c.presenza_id, id]);
+    if (altra[0]) return { errore: `Non si può riaprire: ${c.nominativo} è ora nella squadra ${nomeSquadra(altra[0])}.` };
+  }
+  const esito = testo(f, 'esito');
+  return scriviOrari(u, id, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
 }

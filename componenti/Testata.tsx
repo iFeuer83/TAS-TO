@@ -18,7 +18,9 @@ export default function Testata({ utente, ricerca, attiva, turno }: { utente: Ut
       {ricerca && <nav>
         <Link href={`/ricerca/${ricerca.id}${q}`} aria-current={attiva === 'gestione' ? 'page' : undefined}>Gestione ricerca</Link>
         <Link href={`/ricerca/${ricerca.id}/elenco${q}`} aria-current={attiva === 'elenco' ? 'page' : undefined}>Elenco soccorritori</Link>
-        {['Composizione squadre', 'Riepilogo squadre', 'Riepilogo turno'].map(x => <span key={x} title="In arrivo nella prossima versione">{x}</span>)}
+        <Link href={`/ricerca/${ricerca.id}/squadre${q}`} aria-current={attiva === 'squadre' ? 'page' : undefined}>Composizione squadre</Link>
+        <Link href={`/ricerca/${ricerca.id}/riepilogo${q}`} aria-current={attiva === 'riepilogo' ? 'page' : undefined}>Riepilogo squadre</Link>
+        {['Riepilogo turno'].map(x => <span key={x} title="In arrivo nella prossima versione">{x}</span>)}
       </nav>}
     </header>);
 }
