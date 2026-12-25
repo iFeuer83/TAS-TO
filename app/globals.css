@@ -92,7 +92,7 @@ dialog .comandi,.ricerche dialog .comandi { justify-content:flex-start; margin-t
 .meteo-avvisi { display:flex; flex-wrap:wrap; gap:8px 26px; padding:9px 16px; background:#ffeedb; border-bottom:2px solid var(--arancio); color:var(--ink); text-decoration:none; } .meteo-avvisi > span { display:flex; align-items:center; gap:9px; flex:0 1 auto; } .meteo-avvisi.forte { background:#fbb469; }
 @media (min-width:1100px) { .riga { flex-wrap:nowrap; gap:8px 14px; } .riga > * { flex:none; } .riga .titolo { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
 @media (max-width:900px) { .contatori { grid-template-columns:repeat(2,1fr); } }
-@media (max-width:640px) { .componente { grid-template-columns:1fr 1fr; } .componente > span { grid-column:1/-1; } .modulo { padding:8px; overflow-x:auto; } }
+@media (max-width:640px) { .mostra-coordinate > span { white-space:normal; } .componente { grid-template-columns:1fr 1fr; } .componente > span { grid-column:1/-1; } .modulo { padding:8px; overflow-x:auto; } }
 @media (max-width:640px) { .testata .meteo-testata { margin-left:0; flex-wrap:wrap; gap:4px 12px; } .largo { grid-column:auto; } .ricerche li { grid-template-columns:1fr; } .ricerche .comandi { justify-content:flex-start; } .utente { margin-left:0; } }
 @media print { @page { size:A4 landscape; margin:10mm; } .solo-schermo { display:none !important; } body { background:#fff; font-size:10pt; } main { display:block; padding:0; max-width:none; } .intestazione { border:0; padding:0 0 8px; } .scorri { overflow:visible; } thead { display:table-header-group; } tr { break-inside:avoid; } td { padding:3px 5px; background:none !important; color:#000 !important; } }
 @page verticale { size:A4 portrait; margin:9mm; }
