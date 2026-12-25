@@ -10,3 +10,6 @@ CREATE TABLE IF NOT EXISTS modifiche (id INTEGER PRIMARY KEY, quando TEXT NOT NU
 CREATE TABLE IF NOT EXISTS squadre (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), turno_id INTEGER NOT NULL REFERENCES turni(id), progressivo INTEGER NOT NULL, tipo TEXT NOT NULL, numero TEXT, missione TEXT, uscita TEXT, inizio_battuta TEXT, termine_battuta TEXT, rientro TEXT, esito TEXT CHECK (esito IN ('battuta','non battuta')), note TEXT, UNIQUE (ricerca_id, progressivo));
 CREATE TABLE IF NOT EXISTS squadra_componenti (squadra_id INTEGER NOT NULL REFERENCES squadre(id), presenza_id TEXT NOT NULL REFERENCES presenze(id), posizione INTEGER NOT NULL, gps TEXT, radio TEXT, PRIMARY KEY (squadra_id, presenza_id));
 CREATE INDEX IF NOT EXISTS idx_componenti_presenza ON squadra_componenti (presenza_id);
+CREATE TABLE IF NOT EXISTS missioni (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), tipo TEXT NOT NULL CHECK (tipo IN ('Z','L','P')), numero INTEGER NOT NULL, UNIQUE (ricerca_id, numero));
+ALTER TABLE squadre ADD COLUMN missione_id INTEGER REFERENCES missioni(id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_squadra_unica ON squadre (ricerca_id, tipo, numero);

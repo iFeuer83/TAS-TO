@@ -1,16 +1,17 @@
 import { oreTra } from './tempo';
 export const TIPI = ['SA', 'PORTO', 'SAPR', 'SMZ', 'FLU', 'SAF', 'ELI', 'CINO', 'SAR'];
-export const MISSIONI = ['Z', 'L', 'P'];
+export const MISSIONI = [['Z', 'Zona'], ['L', 'Linea'], ['P', 'Punto']] as const;
 export const MAX_COMPONENTI = 15;
 export const ORE_BATTUTA = 3;
 export const TAPPE = [['uscita', 'Uscita PCA'], ['inizio_battuta', 'Inizio battuta'], ['termine_battuta', 'Termine battuta'], ['rientro', 'Rientro PCA']] as const;
 export type Tappa = (typeof TAPPE)[number][0];
 export type Orari = Record<Tappa, string | null>;
 export type Componente = { presenza_id: string; nominativo: string; grado: string | null; ente: string | null; specializzazione: string | null; cellulare: string | null; gps: string | null; radio: string | null };
-export type Squadra = Orari & { id: number; turno_id: number; progressivo: number; tipo: string; numero: string | null; missione: string | null; esito: string | null; note: string | null; componenti: Componente[] };
+export type Squadra = Orari & { id: number; turno_id: number; progressivo: number; tipo: string; numero: string | null; missione_id: number | null; missione: string | null; esito: string | null; note: string | null; componenti: Componente[] };
 
 export const nomeSquadra = (s: { tipo: string; numero: string | null }) => `${s.tipo} ${s.numero ?? ''}`.trim();
-export const nomeMissione = (s: { missione: string | null; progressivo: number }) => `${s.missione ?? ''}${s.progressivo}`;
+/** Una zona, linea o punto: il nome e' unico nella ricerca, ma puo' essere battuta piu' volte. */
+export type Missione = { id: number; nome: string; passaggi: { squadra_id: number; squadra: string; uscita: string | null; rientro: string | null; esito: string | null }[] };
 export const eFuori = (s: Orari) => !!s.uscita && !s.rientro;
 /** Ore di battuta. Se manca l'inizio battuta si parte, per prudenza, dall'uscita. */
 export function oreBattuta(s: Orari, ora: string) {

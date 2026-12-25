@@ -1,6 +1,6 @@
 import 'server-only';
 import { leggi } from './db';
-import type { Componente, Squadra } from './squadre';
+import { nomeSquadra, type Componente, type Missione, type Squadra } from './squadre';
 
 export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; inizio: string | null };
 export type Turno = { id: number; ricerca_id: number; turno_tas: string | null; inizio: string; fine: string | null; telefono_pca: string | null; canale_uhf: string | null; canale_vhf: string | null; turno_servizio: string | null; funzionario: string | null; capo_turno: string | null; operatori_tas2: string | null };
@@ -57,7 +57,7 @@ export async function voci() {
   return { enti: v.filter(x => x.tipo === 'ente').map(x => x.voce), spec: v.filter(x => x.tipo === 'spec').map(x => x.voce) };
 }
 
-const CAMPI_SQUADRA = 's.id, s.turno_id, s.progressivo, s.tipo, s.numero, s.missione, s.uscita, s.inizio_battuta, s.termine_battuta, s.rientro, s.esito, s.note';
+const CAMPI_SQUADRA = 's.id, s.turno_id, s.progressivo, s.tipo, s.numero, s.missione_id, (SELECT tipo || numero FROM missioni WHERE id = s.missione_id) missione, s.uscita, s.inizio_battuta, s.termine_battuta, s.rientro, s.esito, s.note';
 async function conComponenti(righe: Omit<Squadra, 'componenti'>[]): Promise<Squadra[]> {
   if (!righe.length) return [];
   const c = await leggi<Componente & { squadra_id: number }>(
@@ -80,3 +80,11 @@ export async function squadra(id: number, ricercaId: number) {
 /** Squadre non ancora rientrate, comprese quelle pronte ma non uscite. */
 export const squadreAttive = async (ricercaId: number) => conComponenti(await leggi(
   `SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.ricerca_id = ? AND s.rientro IS NULL ORDER BY s.progressivo`, [ricercaId]));
+
+export async function missioni(ricercaId: number): Promise<Missione[]> {
+  const [m, s] = await Promise.all([
+    leggi<{ id: number; nome: string }>('SELECT id, tipo || numero nome FROM missioni WHERE ricerca_id = ? ORDER BY numero', [ricercaId]),
+    leggi<{ id: number; missione_id: number; tipo: string; numero: string; uscita: string | null; rientro: string | null; esito: string | null }>(
+      'SELECT id, missione_id, tipo, numero, uscita, rientro, esito FROM squadre WHERE ricerca_id = ? AND missione_id IS NOT NULL ORDER BY COALESCE(uscita, \'9999\'), progressivo', [ricercaId])]);
+  return m.map(x => ({ ...x, passaggi: s.filter(y => y.missione_id === x.id).map(y => ({ squadra_id: y.id, squadra: nomeSquadra(y), uscita: y.uscita, rientro: y.rientro, esito: y.esito })) }));
+}

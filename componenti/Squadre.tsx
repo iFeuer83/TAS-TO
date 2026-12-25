@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { eliminaSquadra, salvaOrari, salvaSquadra, segnaTappa } from '@/app/azioni';
 import type { Presenza } from '@/lib/dati';
-import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeMissione, nomeSquadra, oltreLimite, oreBattuta, prossima, TAPPE, TIPI, type Squadra } from '@/lib/squadre';
-import { oraBreve, perInput } from '@/lib/tempo';
+import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeSquadra, oltreLimite, oreBattuta, prossima, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
+import { dataOra, oraBreve, perInput } from '@/lib/tempo';
 import Modulo from './Modulo';
 
 type Base = { ricercaId: number; giorno: string; adesso: string; bloccato: boolean };
@@ -21,7 +21,11 @@ export function Stato({ s, adesso }: { s: Squadra; adesso: string }) {
   return <span className={`stato ${oltreLimite(s, adesso) ? 'oltre pulsa' : 'fuori'}`}>{testo} {durata(oreBattuta(s, adesso))}</span>;
 }
 
-export default function Squadre({ squadre, liberi, numeri, ricercaId, turnoId, giorno, adesso, bloccato }: Base & { squadre: Squadra[]; liberi: Presenza[]; numeri: Record<string, number>; turnoId: number }) {
+/** Passaggi delle altre squadre sulla stessa mission. */
+function altri(m: Missione | undefined, s?: Squadra) { return m?.passaggi.filter(p => p.squadra_id !== s?.id) ?? []; }
+const racconta = (p: Missione['passaggi'][number]) => `${p.squadra} ${p.rientro ? `il ${dataOra(p.uscita).slice(0, 5)}${p.esito ? ` (${p.esito})` : ''}` : p.uscita ? '(fuori adesso)' : '(in preparazione)'}`;
+
+export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, turnoId, giorno, adesso, bloccato }: Base & { squadre: Squadra[]; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; turnoId: number }) {
   const [aperta, setAperta] = useState<{ s?: Squadra; cosa: 'dati' | 'orari' } | null>(null);
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
@@ -31,7 +35,8 @@ export default function Squadre({ squadre, liberi, numeri, ricercaId, turnoId, g
     {!squadre.length && <p className="scheda vuoto">Nessuna squadra in questo turno.</p>}
     <div className="squadre">{squadre.map(s => (
       <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''}`}>
-        <header><h2>{nomeSquadra(s)} <small>Mission {nomeMissione(s)}</small></h2><Stato s={s} adesso={adesso} /></header>
+        <header><h2>{nomeSquadra(s)} <small>{s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
+        {altri(missioni.find(m => m.id === s.missione_id), s).length > 0 && <p className="nota">{s.missione} assegnata anche a: {altri(missioni.find(m => m.id === s.missione_id), s).map(racconta).join(', ')}</p>}
         <ol>{s.componenti.map((c, i) => <li key={c.presenza_id}><strong>{c.nominativo}</strong>{i === 0 && <em> team leader</em>}<small>{[c.ente, c.specializzazione, c.gps && `GPS ${c.gps}`, c.radio && `radio ${c.radio}`].filter(Boolean).join(', ')}</small></li>)}</ol>
         {!s.componenti[0]?.radio && !s.rientro && <p className="avviso">Manca l&apos;ID radio del team leader.</p>}
         <dl>{TAPPE.map(([k, t]) => <div key={k}><dt>{t}</dt><dd>{oraBreve(s[k], giorno) || '–'}</dd></div>)}</dl>
@@ -44,7 +49,7 @@ export default function Squadre({ squadre, liberi, numeri, ricercaId, turnoId, g
         </div>
       </section>))}</div>
     <dialog ref={finestra} onClose={chiudi} aria-label="Squadra">
-      {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? 'nuova'} s={aperta.s} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
+      {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? 'nuova'} s={aperta.s} missioni={missioni} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
       {aperta?.cosa === 'orari' && aperta.s && <Modulo azione={salvaOrari} fatto={chiudi}>
         <h2>{nomeSquadra(aperta.s)}, orari ed esito</h2>
         <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={aperta.s.id} />
@@ -58,11 +63,14 @@ export default function Squadre({ squadre, liberi, numeri, ricercaId, turnoId, g
 }
 
 type Riga = { id: string; nome: string; gps: string; radio: string };
-function Dati({ s, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
+function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
   const [tipo, setTipo] = useState(s?.tipo ?? 'SAR');
   const [numero, setNumero] = useState(s ? s.numero ?? '' : null);
   const [righe, setRighe] = useState<Riga[]>(s?.componenti.map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
   const [cerca, setCerca] = useState('');
+  const [mission, setMission] = useState(String(s?.missione_id ?? ''));
+  const prossimo = Math.max(0, ...missioni.map(m => Number(m.nome.slice(1)))) + 1;
+  const passati = altri(missioni.find(m => String(m.id) === mission), s);
   const cambia = (i: number, v: Partial<Riga>) => setRighe(righe.map((r, k) => (k === i ? { ...r, ...v } : r)));
   const scelti = new Set(righe.map(r => r.id));
   // Chi viene tolto dalla squadra torna subito tra i disponibili.
@@ -75,9 +83,12 @@ function Dati({ s, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; 
       <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
       <div className="campi">
         <label>Sigla squadra <select name="tipo" value={tipo} onChange={e => setTipo(e.target.value)}>{TIPI.map(t => <option key={t}>{t}</option>)}</select></label>
-        <label>Numero <input name="numero" value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
-        <label>Mission assegnata <select name="missione" defaultValue={s?.missione ?? ''}><option value="">–</option>{MISSIONI.map(m => <option key={m}>{m}</option>)}</select></label>
+        <label>Numero <input name="numero" type="number" min={1} required value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
+        <label>Mission assegnata <select name="missione" value={mission} onChange={e => setMission(e.target.value)}><option value="">Da assegnare</option>
+          <optgroup label="Nuova">{MISSIONI.map(([k, n]) => <option key={k} value={`nuova:${k}`}>{k}{prossimo} ({k === 'P' ? 'nuovo' : 'nuova'} {n.toLowerCase()})</option>)}</optgroup>
+          {missioni.length > 0 && <optgroup label="Già esistenti">{missioni.map(m => <option key={m.id} value={m.id}>{m.nome}{altri(m, s).length > 0 && `, ${altri(m, s).map(racconta).join(', ')}`}</option>)}</optgroup>}</select></label>
       </div>
+      {passati.length > 0 && <p className="avviso">Questa mission è già stata assegnata a: {passati.map(racconta).join(', ')}. Confermando, la squadra la ripeterà.</p>}
       <h3>Componenti ({righe.length} di {MAX_COMPONENTI})</h3>
       {!righe.length && <p className="nota">Il primo che scegli è il team leader.</p>}
       {righe.map((r, i) => <div key={r.id} className="componente">

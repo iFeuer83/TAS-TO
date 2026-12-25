@@ -3,7 +3,7 @@ import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
 import { squadra } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
-import { MAX_COMPONENTI, nomeMissione, nomeSquadra, TAPPE } from '@/lib/squadre';
+import { MAX_COMPONENTI, nomeSquadra, TAPPE } from '@/lib/squadre';
 import { dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function ModuloSquadra({ params }: { params: Promise<{ id: string; sid: string }> }) {
@@ -19,7 +19,7 @@ export default async function ModuloSquadra({ params }: { params: Promise<{ id: 
       <h1>COMPOSIZIONE SQUADRE</h1>
       <table><tbody>
         <tr><th>LOCALITÀ</th><td colSpan={5}>{r.localita ? `${r.localita}, ` : ''}{r.comune}</td></tr>
-        <tr><th>SIGLA SQUADRA</th><td colSpan={2} className="grande">{nomeSquadra(s)}</td><th>MISSION ASSEGNATA</th><td colSpan={2} className="grande">{nomeMissione(s)}</td></tr>
+        <tr><th>SIGLA SQUADRA</th><td colSpan={2} className="grande">{nomeSquadra(s)}</td><th>MISSION ASSEGNATA</th><td colSpan={2} className="grande">{s.missione}</td></tr>
         <tr><th>RECAPITI PCA</th><td>UHF {t.canale_uhf}</td><td>VHF {t.canale_vhf}</td><th>TELEFONO PCA</th><td colSpan={2}>{t.telefono_pca}</td></tr>
         <tr><th>TEAM LEADER</th><td colSpan={2}>{c[0]?.nominativo}</td><th>ENTE AMMINISTRAZIONE</th><td colSpan={2}>{c[0]?.ente}</td></tr>
         <tr><th>ID. RADIO TEAM LEADER</th><td colSpan={2}>{c[0]?.radio}</td><th>TOTALI</th><td>GPS {conta('gps')}</td><td>Radio {conta('radio')}</td></tr>

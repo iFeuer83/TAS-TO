@@ -6,7 +6,7 @@ import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
 import { squadre } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
-import { nomeMissione, nomeSquadra, oltreLimite, TAPPE } from '@/lib/squadre';
+import { nomeSquadra, oltreLimite, TAPPE } from '@/lib/squadre';
 import { adesso, dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
@@ -22,7 +22,7 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
       <tbody>{tutte.map(s => { const c = s.componenti; return (
         <tr key={s.id} className={oltreLimite(s, ora) ? 'oltre' : ''}>
           <td className="solo-schermo num"><Stato s={s} adesso={ora} />{r.stato === 'aperta' && <Tappa s={s} ricercaId={r.id} />}</td>
-          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td><strong>{nomeSquadra(s)}</strong></td><td>{nomeMissione(s)}</td>
+          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td><strong>{nomeSquadra(s)}</strong></td><td>{s.missione}</td>
           <td>{s.uscita ? 'X' : ''}</td><td>{s.rientro ? 'X' : ''}</td><td>{c.length}</td>
           <td>{c.map(x => x.gps).filter(Boolean).join(' ')}</td><td>{c.filter(x => x.gps).length}</td><td>{c[0]?.radio}</td><td>{c.filter(x => x.radio).length}</td>
           <td>{c[0]?.nominativo}</td><td>{c[0]?.ente}</td>{TAPPE.map(([k]) => <td key={k} className="num">{oraBreve(s[k], t.inizio)}</td>)}<td>{s.note}</td>
