@@ -4,6 +4,7 @@ import Testata from '@/componenti/Testata';
 import { squadra } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
 import { MAX_COMPONENTI, nomeGps, nomeSquadra, TAPPE } from '@/lib/squadre';
+import { REPARTO } from '@/lib/esito';
 import { dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function ModuloSquadra({ params }: { params: Promise<{ id: string; sid: string }> }) {
@@ -15,7 +16,7 @@ export default async function ModuloSquadra({ params }: { params: Promise<{ id: 
   return (<><Testata utente={utente} ricerca={r} attiva="squadre" /><main>
     <p className="solo-schermo"><Stampa /> <a className="bottone" href={`/ricerca/${r.id}/squadre?turno=${s.turno_id}`}>Torna alle squadre</a></p>
     <article className="modulo">
-      <div className="capo"><p>DIPARTIMENTO DEI VIGILI DEL FUOCO DEL SOCCORSO PUBBLICO E DELLA DIFESA CIVILE<br />DIREZIONE CENTRALE PER L&apos;EMERGENZA, IL SOCCORSO TECNICO E L&apos;ANTINCENDIO BOSCHIVO</p><img src="/logo.png" alt="" width={64} height={64} /></div>
+      <div className="capo"><p>DIPARTIMENTO DEI VIGILI DEL FUOCO DEL SOCCORSO PUBBLICO E DELLA DIFESA CIVILE<br />DIREZIONE CENTRALE PER L&apos;EMERGENZA, IL SOCCORSO TECNICO E L&apos;ANTINCENDIO BOSCHIVO<br />{REPARTO.toUpperCase()}</p><img src="/logo.png" alt="" width={64} height={64} /></div>
       <h1>COMPOSIZIONE SQUADRE</h1>
       <table><tbody>
         <tr><th>LOCALITÀ</th><td colSpan={5}>{r.localita ? `${r.localita}, ` : ''}{r.comune}</td></tr>

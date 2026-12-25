@@ -10,6 +10,7 @@ import TurnoTas from '@/componenti/TurnoTas';
 import Testata from '@/componenti/Testata';
 import { eFuori } from '@/lib/squadre';
 import { chiusure, inAttesa, presenti, squadreAttive } from '@/lib/dati';
+import { CANALI_VHF, TURNI_TAS, VHF_PRINCIPALI } from '@/lib/esito';
 import { contesto } from '@/lib/pagina';
 import { adesso, oreTra, perInput } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
@@ -44,8 +45,12 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <TurnoTas valore={t.turno_tas} />
         <label>Inizio <input type="datetime-local" name="inizio" defaultValue={perInput(t.inizio)} required /></label>
         <label>Fine <input type="datetime-local" name="fine" defaultValue={perInput(t.fine)} /></label>
-        {campo('telefono_pca', 'Telefono PCA')}{campo('canale_uhf', 'Canale radio UHF')}{campo('canale_vhf', 'Canale radio VHF')}
-        {campo('turno_servizio', 'Turno di servizio')}{campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
+        {campo('telefono_pca', 'Telefono PCA')}{campo('canale_uhf', 'Canale radio UHF')}
+        <label>Canale radio VHF <select name="canale_vhf" defaultValue={t.canale_vhf ?? ''}><option value="">Nessuno</option>
+          <optgroup label="Principali">{VHF_PRINCIPALI.map(n => <option key={n}>{n}</option>)}</optgroup>
+          <optgroup label="Altri canali">{Array.from({ length: CANALI_VHF }, (_, i) => i + 1).filter(n => !VHF_PRINCIPALI.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup></select></label>
+        <div title="Si può scegliere più di un turno"><span className="etichetta-campo">Turno di servizio</span><div className="scelta compatta">{TURNI_TAS.map(x => <label key={x}><input type="checkbox" name="turno_servizio" value={x} defaultChecked={(t.turno_servizio ?? '').split(', ').includes(x)} /> {x}</label>)}</div></div>
+        {campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
         <label className="largo">Operatori TAS 2 <input name="operatori_tas2" defaultValue={t.operatori_tas2 ?? ''} /></label>
       </div>
       {!chiusa && <button className="primario">Salva turno</button>}

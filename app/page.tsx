@@ -3,6 +3,7 @@ import Aggiorna from '@/componenti/Aggiorna';
 import Icona, { Scena } from '@/componenti/Icona';
 import Riapri from '@/componenti/Riapri';
 import NuovaSimulazione from '@/componenti/NuovaSimulazione';
+import Elimina from '@/componenti/Elimina';
 import NuovaRicerca from '@/componenti/NuovaRicerca';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
@@ -27,7 +28,8 @@ export default async function Home() {
       <span>{x.stato === 'aperta' ? `${x.presenti} presenti su ${x.totale}` : `${x.totale} soccorritori`}, {x.squadre} squadre{x.stato === 'chiusa' && riassunto(x) && <small>{riassunto(x)}</small>}</span>
       <span className="comandi">{x.stato === 'aperta' ? <Link className="bottone primario" href={`/ricerca/${x.id}`}>Lavora su questa</Link> : <>
         {admin && <Link className="bottone" href={`/ricerca/${x.id}/elenco`}>Consulta</Link>}
-        <Riapri id={x.id} nome={x.comune} /></>}</span>
+        <Riapri id={x.id} nome={x.comune} /></>}
+        {admin && <Elimina id={x.id} nome={x.comune} relazione={x.numero_relazione ? `Relazione ${x.numero_relazione}/${x.anno_relazione}` : 'Senza numero di relazione'} persone={x.totale} squadre={x.squadre} />}</span>
     </li>);
   return (<><Testata utente={utente} /><Aggiorna /><Scena /><main>
     {attesa.length > 0 && <p className="avviso"><strong>{attesa.length} registrazioni in attesa.</strong> Per assegnarle serve una ricerca attiva: creane una nuova o apri quella in corso.</p>}

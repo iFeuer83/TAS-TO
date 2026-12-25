@@ -12,3 +12,7 @@ export function riassunto(c: Chiusura) {
 export const RIAPERTURE = ['Chiusa per errore', 'Nuove segnalazioni', 'Ripresa delle ricerche'];
 /** I turni dei Vigili del Fuoco. */
 export const TURNI_TAS = ['A', 'B', 'C', 'D'];
+/** Canali radio VHF: prima quelli usati di solito, poi tutti gli altri. */
+export const VHF_PRINCIPALI = [56, 72, 60, 80];
+export const CANALI_VHF = 120;
+export const REPARTO = 'Comando Vigili del Fuoco Torino - Nucleo TAS';

@@ -8,7 +8,7 @@ import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
 import { ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
-import { CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
+import { CANALI_VHF, CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { inventa } from '@/lib/simulazione';
 import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
@@ -119,7 +119,10 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   if (fine && fine <= inizio) return { errore: 'La fine del turno deve essere dopo l\'inizio.' };
-  const valori = CAMPI_TURNO.map(c => testo(f, c));
+  const servizio = f.getAll('turno_servizio').map(String), vhf = testo(f, 'canale_vhf');
+  if (servizio.some(x => !TURNI_TAS.includes(x))) return { errore: 'Turno di servizio non valido.' };
+  if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
+  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : testo(f, c)));
   await scrivi([
     { sql: `UPDATE turni SET inizio = ?, fine = ?, ${CAMPI_TURNO.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND ricerca_id = ?`, args: [inizio, fine, ...valori, id, rid] },
     traccia(u, 'turno modificato', id)
@@ -209,6 +212,28 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
   ]);
   aggiorna();
   redirect(`/ricerca/${id}`);
+}
+
+/** Tutto cio' che dipende da una o piu' ricerche, nell'ordine richiesto dai collegamenti. */
+const svuota = (quali: string, id: number) => [
+  { sql: `UPDATE ricerche SET ritrovata_squadra = NULL WHERE id ${quali}`, args: [id] },
+  { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${quali})`, args: [id] },
+  ...['chiusure', 'cronologico', 'squadre', 'missioni', 'turni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
+];
+
+export async function eliminaRicerca(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  const id = numero(f, 'id'), r = await ricerca(id);
+  if (!r) return { errore: 'Ricerca non trovata.' };
+  const [{ n }] = await leggi<{ n: number }>('SELECT COUNT(*) n FROM presenze WHERE ricerca_id = ? AND scartata = 0', [id]), persone = f.get('persone');
+  if (n > 0 && persone !== 'attesa' && persone !== 'elimina') return { errore: 'Scegli che cosa fare dei soccorritori registrati.' };
+  await scrivi([
+    ...svuota('= ?', id),
+    { sql: persone === 'attesa' ? 'UPDATE presenze SET ricerca_id = NULL WHERE ricerca_id = ?' : 'DELETE FROM presenze WHERE ricerca_id = ?', args: [id] },
+    { sql: 'DELETE FROM ricerche WHERE id = ?', args: [id] },
+    traccia(u, 'ricerca eliminata', id, { comune: r.comune, localita: r.localita, relazione: r.numero_relazione, anno: r.anno_relazione, inizio: r.inizio, soccorritori: n, persone })
+  ]);
+  aggiorna();
 }
 
 /* ---------- Soccorritori ---------- */
@@ -487,11 +512,9 @@ export async function eliminaSimulazione(f: FormData): Promise<Esito> {
   // Si toccano solo le ricerche nate da questa simulazione.
   const sue = 'IN (SELECT id FROM ricerche WHERE prova = ?)';
   await scrivi([
-    { sql: 'UPDATE ricerche SET ritrovata_squadra = NULL WHERE prova = ?', args: [id] },
-    { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${sue})`, args: [id] },
-    ...['chiusure', 'cronologico', 'squadre', 'missioni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${sue}`, args: [id] })),
+    ...svuota(sue, id),
     { sql: 'DELETE FROM presenze WHERE simulazione_id = ?', args: [id] }, { sql: 'DELETE FROM arrivi_prova WHERE simulazione_id = ?', args: [id] },
-    { sql: `DELETE FROM turni WHERE ricerca_id ${sue}`, args: [id] }, { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
+    { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
     { sql: 'DELETE FROM simulazioni WHERE id = ?', args: [id] }, traccia(u, 'simulazione eliminata', id)
   ]);
   aggiorna();
