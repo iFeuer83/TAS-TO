@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { creaRicerca } from '@/app/azioni';
 import Modulo from './Modulo';
+import TurnoTas from './TurnoTas';
 
 const PIEMONTE = /\((TO|VC|NO|CN|AT|AL|BI|VB)\)$/;
 const semplice = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -30,7 +31,7 @@ export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche:
         <label className="spunta"><input type="checkbox" checked={fuori} onChange={e => setFuori(e.target.checked)} /> Fuori Piemonte</label>
         <label className="largo">Località <input name="localita" /></label>
         <label>Inizio turno <input type="datetime-local" name="inizio" defaultValue={ora} required /></label>
-        <label>Turno TAS <input name="turno_tas" /></label>
+        <TurnoTas />
       </div>
       {uguali.length > 0 && (
         <div className="avviso">

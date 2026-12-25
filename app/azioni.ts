@@ -8,7 +8,7 @@ import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
 import { ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
-import { CODICI, MOTIVI } from '@/lib/esito';
+import { CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { inventa } from '@/lib/simulazione';
 import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
@@ -71,6 +71,7 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   const comune = testo(f, 'comune'), inizio = quando(f, 'inizio');
   if (!comune || !comuni.includes(comune)) return { errore: 'Scegli il comune dall\'elenco.' };
   if (!inizio) return { errore: 'Indica data e ora di inizio del turno.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   // Con una simulazione in corso va detto se la ricerca e' di prova: un intervento vero puo' capitare in ogni momento.
   const s = await simulazione(), scelta = f.get('tipo');
   if (s && !s.ricerca_id && scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è la simulazione o una ricerca vera.' };
@@ -116,6 +117,7 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   if (!await aperta(rid)) return { errore: CHIUSA };
   const inizio = quando(f, 'inizio'), fine = quando(f, 'fine');
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   if (fine && fine <= inizio) return { errore: 'La fine del turno deve essere dopo l\'inizio.' };
   const valori = CAMPI_TURNO.map(c => testo(f, c));
   await scrivi([
@@ -131,6 +133,7 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   if (!await aperta(rid)) return { errore: CHIUSA };
   const ultimo = (await turni(rid)).at(-1);
   if (!inizio || (ultimo && inizio <= ultimo.inizio)) return { errore: 'Il nuovo turno deve iniziare dopo quello attuale.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   const istr = [];
   for (const p of await presenti(rid)) {
     const scelta = f.get(`esito_${p.id}`);
@@ -165,7 +168,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   const motivo = testo(f, 'motivo'), note = String(f.get('note_chiusura') ?? '').trim() || null;
   if (!MOTIVI.some(([k]) => k === motivo)) return { errore: 'Indica perché si chiude la ricerca.' };
   if ((motivo === 'sospensione' || motivo === 'altro') && !note) return { errore: 'Spiega il motivo nelle note.' };
-  let trovata: (string | number | null)[] = [null, null, null, null, null];
+  let trovata: (string | number | null)[] = [null, null, null, null, null], nomeSq: string | null = null;
   if (motivo === 'ritrovamento') {
     const codice = testo(f, 'codice'), il = quando(f, 'ritrovata_il'), dove = testo(f, 'ritrovata_dove'), sq = numero(f, 'ritrovata_squadra') || null, altri = testo(f, 'ritrovata_altri');
     if (!CODICI.some(([k]) => k === codice)) return { errore: 'Indica il codice delle condizioni della persona.' };
@@ -173,13 +176,17 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     if (il > adesso()) return { errore: 'L\'ora del ritrovamento è nel futuro.' };
     if (dove && !leggiCoordinate(dove)) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
     if (!sq && !altri) return { errore: 'Indica chi ha ritrovato la persona.' };
-    if (sq && !(await squadra(sq, id))?.uscita) return { errore: 'La squadra scelta non risulta uscita in questa ricerca.' };
+    const s = sq ? await squadra(sq, id) : undefined;
+    if (sq && !s?.uscita) return { errore: 'La squadra scelta non risulta uscita in questa ricerca.' };
+    if (s) nomeSq = `${nomeSquadra(s)}${s.missione ? `, mission ${s.missione}` : ''}`;
     trovata = [Number(codice), il, dove, sq, sq ? null : altri];
   }
+  const ora = adesso(), [codice, il, dove, , altri] = trovata;
   await scrivi([
-    { sql: 'UPDATE turni SET fine = ? WHERE ricerca_id = ? AND fine IS NULL', args: [adesso(), id] },
+    { sql: 'UPDATE turni SET fine = ? WHERE ricerca_id = ? AND fine IS NULL', args: [ora, id] },
+    { sql: 'INSERT INTO chiusure (ricerca_id, chiusa_il, chiusa_da, motivo, codice, ritrovata_il, ritrovata_dove, squadra, ritrovata_altri, note_chiusura) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [id, ora, u.nome, motivo, codice, il, dove, nomeSq, altri, note] },
     { sql: `UPDATE ricerche SET stato = 'chiusa', chiusa_il = ?, numero_relazione = ?, anno_relazione = ?, motivo = ?, note_chiusura = ?,
-        codice = ?, ritrovata_il = ?, ritrovata_dove = ?, ritrovata_squadra = ?, ritrovata_altri = ? WHERE id = ?`, args: [adesso(), x.rel, x.anno, motivo, note, ...trovata, id] },
+        codice = ?, ritrovata_il = ?, ritrovata_dove = ?, ritrovata_squadra = ?, ritrovata_altri = ? WHERE id = ?`, args: [ora, x.rel, x.anno, motivo, note, ...trovata, id] },
     traccia(u, 'ricerca chiusa', id)
   ]);
   aggiorna();
@@ -191,7 +198,15 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
   const [r] = await leggi<{ chiusa_il: string | null }>("SELECT chiusa_il FROM ricerche WHERE id = ? AND stato = 'chiusa'", [id]);
   if (!r) return { errore: 'Questa ricerca non è chiusa.' };
   if (u.ruolo !== 'admin' && !riapribile(r.chiusa_il)) return { errore: `Sono passate più di ${ORE_RIAPERTURA} ore: può riaprirla solo un admin.` };
-  await scrivi([{ sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] }, traccia(u, 'ricerca riaperta', id)]);
+  const scelto = testo(f, 'motivo') ?? '', motivo = scelto === 'Altro' ? testo(f, 'altro')?.slice(0, 200) : RIAPERTURE.includes(scelto) ? scelto : null;
+  if (!motivo) return { errore: 'Indica perché si riapre la ricerca.' };
+  await scrivi([
+    // Il turno torna in corso solo se a terminarlo era stata la chiusura, non l'operatore.
+    { sql: 'UPDATE turni SET fine = NULL WHERE ricerca_id = ? AND fine = ? AND id = (SELECT id FROM turni WHERE ricerca_id = ? ORDER BY inizio DESC, id DESC LIMIT 1)', args: [id, r.chiusa_il, id] },
+    { sql: 'UPDATE chiusure SET riaperta_il = ?, riaperta_da = ?, motivo_riapertura = ? WHERE id = (SELECT MAX(id) FROM chiusure WHERE ricerca_id = ?) AND riaperta_il IS NULL', args: [adesso(), u.nome, motivo, id] },
+    { sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] },
+    traccia(u, 'ricerca riaperta', id, { motivo })
+  ]);
   aggiorna();
   redirect(`/ricerca/${id}`);
 }
@@ -474,7 +489,7 @@ export async function eliminaSimulazione(f: FormData): Promise<Esito> {
   await scrivi([
     { sql: 'UPDATE ricerche SET ritrovata_squadra = NULL WHERE prova = ?', args: [id] },
     { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${sue})`, args: [id] },
-    ...['cronologico', 'squadre', 'missioni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${sue}`, args: [id] })),
+    ...['chiusure', 'cronologico', 'squadre', 'missioni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${sue}`, args: [id] })),
     { sql: 'DELETE FROM presenze WHERE simulazione_id = ?', args: [id] }, { sql: 'DELETE FROM arrivi_prova WHERE simulazione_id = ?', args: [id] },
     { sql: `DELETE FROM turni WHERE ricerca_id ${sue}`, args: [id] }, { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
     { sql: 'DELETE FROM simulazioni WHERE id = ?', args: [id] }, traccia(u, 'simulazione eliminata', id)

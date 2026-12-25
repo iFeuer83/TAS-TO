@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { riapriRicerca } from './azioni';
 import Aggiorna from '@/componenti/Aggiorna';
 import Icona, { Scena } from '@/componenti/Icona';
-import Modulo from '@/componenti/Modulo';
+import Riapri from '@/componenti/Riapri';
 import NuovaSimulazione from '@/componenti/NuovaSimulazione';
 import NuovaRicerca from '@/componenti/NuovaRicerca';
 import Testata from '@/componenti/Testata';
@@ -28,7 +27,7 @@ export default async function Home() {
       <span>{x.stato === 'aperta' ? `${x.presenti} presenti su ${x.totale}` : `${x.totale} soccorritori`}, {x.squadre} squadre{x.stato === 'chiusa' && riassunto(x) && <small>{riassunto(x)}</small>}</span>
       <span className="comandi">{x.stato === 'aperta' ? <Link className="bottone primario" href={`/ricerca/${x.id}`}>Lavora su questa</Link> : <>
         {admin && <Link className="bottone" href={`/ricerca/${x.id}/elenco`}>Consulta</Link>}
-        <Modulo azione={riapriRicerca} avviso="" className="tappa" conferma={`Riaprire la ricerca di ${x.comune}?`}><input type="hidden" name="id" value={x.id} /><button>Riapri</button></Modulo></>}</span>
+        <Riapri id={x.id} nome={x.comune} /></>}</span>
     </li>);
   return (<><Testata utente={utente} /><Aggiorna /><Scena /><main>
     {attesa.length > 0 && <p className="avviso"><strong>{attesa.length} registrazioni in attesa.</strong> Per assegnarle serve una ricerca attiva: creane una nuova o apri quella in corso.</p>}

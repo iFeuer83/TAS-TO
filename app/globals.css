@@ -81,6 +81,8 @@ nav a { display:flex; align-items:center; gap:8px; } nav a:not([aria-current]) .
 .note-chiusura { white-space:pre-line; margin:12px 0 0; } .prova-attesa { background:repeating-linear-gradient(45deg,#ffe36b 0 18px,#ffd94a 18px 36px); }
 .capo-cronologico { display:flex; justify-content:space-between; gap:16px; } .localita { margin:0; } .localita span { color:var(--muto); } .evento { align-items:start; } .evento .scelta { margin:0; gap:6px; } .evento .scelta label { padding:8px 10px; } .strumenti select { width:auto; }
 .cronologico th small { display:block; font-weight:400; font-size:.72rem; } .cronologico th:nth-child(5) { width:45%; } .testo-evento { white-space:pre-line; } .annullata td { text-decoration:line-through; color:var(--muto); }
+dialog .comandi,.ricerche dialog .comandi { justify-content:flex-start; margin-top:16px; }
+.chiusura { border-top:1px solid var(--linea); padding:14px 0; } .riapertura { margin:12px 0 0; padding:8px 12px; background:#fff7d1; border-radius:4px; }
 .meteo-avvisi { display:flex; flex-wrap:wrap; gap:8px 26px; padding:9px 16px; background:#ffeedb; border-bottom:2px solid var(--arancio); color:var(--ink); text-decoration:none; } .meteo-avvisi > span { display:flex; align-items:center; gap:9px; flex:0 1 auto; } .meteo-avvisi.forte { background:#fbb469; }
 @media (min-width:1100px) { .riga { flex-wrap:nowrap; gap:8px 14px; } .riga > * { flex:none; } .riga .titolo { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } }
 @media (max-width:900px) { .contatori { grid-template-columns:repeat(2,1fr); } }

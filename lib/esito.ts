@@ -8,3 +8,7 @@ export function riassunto(c: Chiusura) {
   if (!c.motivo) return '';
   return [nomeMotivo(c.motivo), c.motivo === 'ritrovamento' && nomeCodice(c.codice), c.motivo === 'ritrovamento' && (c.squadra ?? c.ritrovata_altri) && `da ${c.squadra ?? c.ritrovata_altri}`].filter(Boolean).join(', ');
 }
+
+export const RIAPERTURE = ['Chiusa per errore', 'Nuove segnalazioni', 'Ripresa delle ricerche'];
+/** I turni dei Vigili del Fuoco. */
+export const TURNI_TAS = ['A', 'B', 'C', 'D'];

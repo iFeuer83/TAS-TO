@@ -1,30 +1,29 @@
 import Link from 'next/link';
-import { riapriRicerca, salvaRicerca, salvaTurno } from '@/app/azioni';
+import { salvaRicerca, salvaTurno } from '@/app/azioni';
 import Aggiorna from '@/componenti/Aggiorna';
 import InAttesa from '@/componenti/InAttesa';
+import Esiti from '@/componenti/Esiti';
 import Modulo from '@/componenti/Modulo';
+import Riapri from '@/componenti/Riapri';
 import SceltaTurno from '@/componenti/SceltaTurno';
+import TurnoTas from '@/componenti/TurnoTas';
 import Testata from '@/componenti/Testata';
 import { eFuori } from '@/lib/squadre';
-import { nomeCodice, nomeMotivo } from '@/lib/esito';
-import { chiusura, inAttesa, presenti, squadreAttive } from '@/lib/dati';
+import { chiusure, inAttesa, presenti, squadreAttive } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
-import { adesso, dataOra, oreTra, perInput } from '@/lib/tempo';
+import { adesso, oreTra, perInput } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [attesa, qui, attive, c] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusura(r.id)]);
+  const [attesa, qui, attive, c] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id)]);
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;
   return (<><Testata utente={utente} ricerca={r} attiva="gestione" turno={scelto} /><Aggiorna /><main>
     {chiusa && <div className="scheda avviso"><p>Questa ricerca è chiusa e si può solo consultare.</p>
-      {utente.ruolo === 'admin' && <Modulo azione={riapriRicerca}><input type="hidden" name="id" value={r.id} /><button>Riapri ricerca</button></Modulo>}</div>}
-    {c.motivo && <section className="scheda"><h2>{chiusa ? 'Esito della ricerca' : 'Esito indicato alla chiusura precedente'}</h2><dl>
-      <div><dt>Motivo</dt><dd>{nomeMotivo(c.motivo)}</dd></div>
-      {c.motivo === 'ritrovamento' && <><div><dt>Condizioni</dt><dd>{nomeCodice(c.codice)}</dd></div><div><dt>Ritrovata il</dt><dd>{dataOra(c.ritrovata_il)}</dd></div><div><dt>Coordinate</dt><dd>{c.ritrovata_dove ?? 'non disponibili'}</dd></div><div><dt>Ritrovata da</dt><dd>{c.squadra ? `squadra ${c.squadra}` : c.ritrovata_altri}</dd></div></>}</dl>
-      {c.note_chiusura && <p className="note-chiusura">{c.note_chiusura}</p>}</section>}
+      {utente.ruolo === 'admin' && <Riapri id={r.id} nome={r.comune} />}</div>}
+    <Esiti chiusure={c} />
     {attesa.length > 0 && <InAttesa righe={attesa} ricercaId={r.id} vicine={vicine} />}
     <div id="relazione"><Modulo key={`r${chiusa}`} azione={salvaRicerca} className={`scheda ${chiusa ? 'ferma' : ''}`}>
       <h2>Ricerca</h2><input type="hidden" name="id" value={r.id} />
@@ -42,7 +41,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       <h2>Turno {turni.indexOf(t) + 1}</h2>
       <input type="hidden" name="id" value={t.id} /><input type="hidden" name="ricerca_id" value={r.id} />
       <div className="campi">
-        {campo('turno_tas', 'Turno TAS')}
+        <TurnoTas valore={t.turno_tas} />
         <label>Inizio <input type="datetime-local" name="inizio" defaultValue={perInput(t.inizio)} required /></label>
         <label>Fine <input type="datetime-local" name="fine" defaultValue={perInput(t.fine)} /></label>
         {campo('telefono_pca', 'Telefono PCA')}{campo('canale_uhf', 'Canale radio UHF')}{campo('canale_vhf', 'Canale radio VHF')}

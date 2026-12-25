@@ -28,3 +28,6 @@ ALTER TABLE ricerche ADD COLUMN ritrovata_altri TEXT;
 ALTER TABLE ricerche ADD COLUMN note_chiusura TEXT;
 CREATE TABLE IF NOT EXISTS cronologico (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, chi TEXT NOT NULL, come TEXT CHECK (come IN ('P','T','R')), evento TEXT NOT NULL, coordinate1 TEXT, coordinate2 TEXT, annullata INTEGER NOT NULL DEFAULT 0, inserita_da TEXT NOT NULL, inserita_il TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_cronologico ON cronologico (ricerca_id, quando);
+-- Storico: una riga per ogni chiusura. I campi in "ricerche" sono quelli dell'ultima.
+CREATE TABLE IF NOT EXISTS chiusure (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), chiusa_il TEXT NOT NULL, chiusa_da TEXT, motivo TEXT, codice INTEGER, ritrovata_il TEXT, ritrovata_dove TEXT, squadra TEXT, ritrovata_altri TEXT, note_chiusura TEXT, riaperta_il TEXT, riaperta_da TEXT, motivo_riapertura TEXT);
+CREATE INDEX IF NOT EXISTS idx_chiusure ON chiusure (ricerca_id);
