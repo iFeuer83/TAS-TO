@@ -13,3 +13,4 @@ CREATE INDEX IF NOT EXISTS idx_componenti_presenza ON squadra_componenti (presen
 CREATE TABLE IF NOT EXISTS missioni (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), tipo TEXT NOT NULL CHECK (tipo IN ('Z','L','P')), numero INTEGER NOT NULL, UNIQUE (ricerca_id, numero));
 ALTER TABLE squadre ADD COLUMN missione_id INTEGER REFERENCES missioni(id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_squadra_unica ON squadre (ricerca_id, tipo, numero);
+ALTER TABLE ricerche ADD COLUMN coordinate TEXT;

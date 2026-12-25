@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
+import { leggiCoordinate } from '@/lib/luogo';
 import { ricerca, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { adesso } from '@/lib/tempo';
@@ -82,13 +83,15 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   const id = numero(f, 'id');
   if (!await aperta(id)) return { errore: CHIUSA };
   const rel = testo(f, 'numero_relazione'), anno = numero(f, 'anno_relazione') || null;
+  const coord = testo(f, 'coordinate');
+  if (coord && !leggiCoordinate(coord)) return { errore: 'Coordinate non valide: scrivi latitudine e longitudine decimali, per esempio 45.0703, 7.6869.' };
   if (rel && !anno) return { errore: 'Indica anche l\'anno della relazione.' };
   if (rel) {
     const [doppia] = await leggi<{ comune: string }>('SELECT comune FROM ricerche WHERE numero_relazione = ? AND anno_relazione = ? AND id <> ?', [rel, anno, id]);
     if (doppia) return { errore: `La relazione ${rel}/${anno} è già assegnata alla ricerca di ${doppia.comune}.` };
   }
   await scrivi([
-    { sql: 'UPDATE ricerche SET localita = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [testo(f, 'localita'), rel, rel ? anno : null, id] },
+    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [testo(f, 'localita'), coord, rel, rel ? anno : null, id] },
     traccia(u, 'ricerca modificata', id, { rel, anno })
   ]);
   aggiorna();

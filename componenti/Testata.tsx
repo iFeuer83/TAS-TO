@@ -1,13 +1,18 @@
 import Link from 'next/link';
+import { leggi } from '@/lib/db';
+import { luogo } from '@/lib/luogo';
 import Icona from './Icona';
+import { AvvisiMeteo } from './Meteo';
 import { esci } from '@/app/azioni';
 import type { Utente } from '@/lib/auth';
 import type { Ricerca } from '@/lib/dati';
 
-export default function Testata({ utente, ricerca, attiva, turno }: { utente: Utente; ricerca?: Ricerca; attiva?: string; turno?: number }) {
+export default async function Testata({ utente, ricerca, attiva, turno }: { utente: Utente; ricerca?: Ricerca; attiva?: string; turno?: number }) {
+  const p = ricerca?.stato === 'aperta' ? luogo(ricerca) : null;
+  const fuori = p ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM squadre WHERE ricerca_id = ? AND uscita IS NOT NULL AND rientro IS NULL', [ricerca!.id]))[0].n : 0;
   const q = turno ? `?turno=${turno}` : '';
   return (
-    <header className="testata solo-schermo">
+    <><header className="testata solo-schermo">
       <div className="riga">
         <Link href="/" className="marchio"><img src="/logo.png" alt="" width={52} height={52} /><span>Gestionale TAS-TO<small>Comando Vigili del Fuoco Torino</small><small>© by F.R.</small></span></Link>
         {ricerca && <Link href="/" className="bottone cambia">Tutte le ricerche</Link>}
@@ -18,8 +23,9 @@ export default function Testata({ utente, ricerca, attiva, turno }: { utente: Ut
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>
       {ricerca && <nav>
-        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno']] as const).map(([k, via, disegno, nome]) =>
+        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['meteo', '/meteo', 'variabile', 'Meteo e luce']] as const).map(([k, via, disegno, nome]) =>
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
-    </header>);
+    </header>
+    {p && attiva !== 'meteo' && <AvvisiMeteo luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} href={`/ricerca/${ricerca!.id}/meteo${q}`} />}</>);
 }

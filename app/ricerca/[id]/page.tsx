@@ -27,6 +27,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <label>Numero relazione <input name="numero_relazione" defaultValue={r.numero_relazione ?? ''} className={r.numero_relazione ? '' : 'manca'} /></label>
         <label>Anno <input name="anno_relazione" type="number" min={2000} max={2100} defaultValue={r.anno_relazione ?? Number((r.inizio ?? adesso()).slice(0, 4))} /></label>
         <label className="largo">Località <input name="localita" defaultValue={r.localita ?? ''} /></label>
+        <label className="largo">Coordinate della zona, per il meteo (facoltative) <input name="coordinate" defaultValue={r.coordinate ?? ''} placeholder="45.0703, 7.6869" /></label>
       </div>
       {!chiusa && <button className="primario">Salva</button>}
     </Modulo></div>
