@@ -32,3 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_cronologico ON cronologico (ricerca_id, quando);
 CREATE TABLE IF NOT EXISTS chiusure (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), chiusa_il TEXT NOT NULL, chiusa_da TEXT, motivo TEXT, codice INTEGER, ritrovata_il TEXT, ritrovata_dove TEXT, squadra TEXT, ritrovata_altri TEXT, note_chiusura TEXT, riaperta_il TEXT, riaperta_da TEXT, motivo_riapertura TEXT);
 CREATE INDEX IF NOT EXISTS idx_chiusure ON chiusure (ricerca_id);
 CREATE TABLE IF NOT EXISTS operatori_tas (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE);
+-- origine: vuota per gli eventi scritti a mano, altrimenti da dove nasce la riga (es. squadra:12:uscita)
+ALTER TABLE cronologico ADD COLUMN origine TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cronologico_origine ON cronologico (ricerca_id, origine);
+CREATE TABLE IF NOT EXISTS telefoni_pca (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE, numero TEXT NOT NULL);

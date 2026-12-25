@@ -29,7 +29,7 @@ export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche:
           <datalist id="comuni">{proposte.map(c => <option key={c} value={c} />)}</datalist>
         </label>
         <label className="spunta"><input type="checkbox" checked={fuori} onChange={e => setFuori(e.target.checked)} /> Fuori Piemonte</label>
-        <label className="largo">Località <input name="localita" /></label>
+        <label className="largo">Località (facoltativa) <input name="localita" /></label>
         <label>Inizio turno <input type="datetime-local" name="inizio" defaultValue={ora} required /></label>
         <TurnoTas />
       </div>

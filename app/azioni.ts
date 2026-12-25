@@ -7,8 +7,8 @@ import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verific
 import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
-import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
-import { CANALI_VHF, CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
+import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
+import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { chiaveNome } from '@/lib/nomi';
 import { inventa } from '@/lib/simulazione';
 import { adesso, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
@@ -37,6 +37,14 @@ async function aperta(id: number) {
 }
 const CHIUSA = 'La ricerca è chiusa: per modificarla deve riaprirla un admin.';
 const aggiorna = () => revalidatePath('/', 'layout');
+
+/** Riga automatica del cronologico. Con la stessa origine aggiorna quella esistente, senza toccarne il testo corretto a mano. */
+const evento = (u: Utente, ricercaId: number | 'nuova', origine: string, q: string, chi: string, testoEvento: string, dove: string | null = null, riscrivi = false) => ({
+  sql: `INSERT INTO cronologico (ricerca_id, origine, quando, chi, evento, coordinate1, inserita_da, inserita_il) VALUES (${ricercaId === 'nuova' ? '(SELECT MAX(id) FROM ricerche)' : '?'},?,?,?,?,?,?,?)
+    ON CONFLICT (ricerca_id, origine) DO UPDATE SET quando = excluded.quando, annullata = 0${riscrivi ? ', evento = excluded.evento, coordinate1 = excluded.coordinate1' : ''}`,
+  args: [...(ricercaId === 'nuova' ? [] : [ricercaId]), origine, q, chi, testoEvento, dove, u.nome, adesso()]
+});
+const annullaAutomatico = (ricercaId: number, origine: string) => ({ sql: 'UPDATE cronologico SET annullata = 1 WHERE ricerca_id = ? AND origine = ?', args: [ricercaId, origine] });
 
 /* ---------- Accesso ---------- */
 
@@ -80,6 +88,7 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   const r = await scrivi([
     { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,?)', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, testo(f, 'localita'), prova] },
     { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas) VALUES (last_insert_rowid(), ?, ?)', args: [inizio, testo(f, 'turno_tas')] },
+    evento(u, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${testo(f, 'localita') ? `${testo(f, 'localita')}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(u, 'ricerca creata', comune)
   ]);
   aggiorna();
@@ -156,6 +165,7 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   if (ultimo && (!ultimo.fine || ultimo.fine > inizio)) istr.push({ sql: 'UPDATE turni SET fine = ? WHERE id = ?', args: [inizio, ultimo.id] });
   await scrivi([...istr,
     { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, telefono_pca, canale_uhf, canale_vhf) VALUES (?,?,?,?,?,?)', args: [rid, inizio, testo(f, 'turno_tas'), ultimo?.telefono_pca ?? null, ultimo?.canale_uhf ?? null, ultimo?.canale_vhf ?? null] },
+    evento(u, rid, `turno:${randomUUID()}`, inizio, 'UCL', `Cambio turno: inizia il turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(u, 'nuovo turno', rid, { inizio })
   ]);
   aggiorna();
@@ -191,6 +201,10 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     { sql: 'INSERT INTO chiusure (ricerca_id, chiusa_il, chiusa_da, motivo, codice, ritrovata_il, ritrovata_dove, squadra, ritrovata_altri, note_chiusura) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [id, ora, u.nome, motivo, codice, il, dove, nomeSq, altri, note] },
     { sql: `UPDATE ricerche SET stato = 'chiusa', chiusa_il = ?, numero_relazione = ?, anno_relazione = ?, motivo = ?, note_chiusura = ?,
         codice = ?, ritrovata_il = ?, ritrovata_dove = ?, ritrovata_squadra = ?, ritrovata_altri = ? WHERE id = ?`, args: [ora, x.rel, x.anno, motivo, note, ...trovata, id] },
+    motivo === 'ritrovamento'
+      ? evento(u, id, 'ritrovamento', String(il), nomeSq?.split(',')[0] ?? String(altri), `Ritrovamento della persona, ${nomeCodice(Number(codice))}.`, dove as string | null, true)
+      : annullaAutomatico(id, 'ritrovamento'),
+    evento(u, id, `chiusura:${randomUUID()}`, ora, 'UCL', `Chiusura della ricerca: ${nomeMotivo(motivo).toLowerCase()}. Relazione ${x.rel}/${x.anno}.`),
     traccia(u, 'ricerca chiusa', id)
   ]);
   aggiorna();
@@ -209,6 +223,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
     { sql: 'UPDATE turni SET fine = NULL WHERE ricerca_id = ? AND fine = ? AND id = (SELECT id FROM turni WHERE ricerca_id = ? ORDER BY inizio DESC, id DESC LIMIT 1)', args: [id, r.chiusa_il, id] },
     { sql: 'UPDATE chiusure SET riaperta_il = ?, riaperta_da = ?, motivo_riapertura = ? WHERE id = (SELECT MAX(id) FROM chiusure WHERE ricerca_id = ?) AND riaperta_il IS NULL', args: [adesso(), u.nome, motivo, id] },
     { sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] },
+    evento(u, id, `riapertura:${randomUUID()}`, adesso(), 'UCL', `Riapertura della ricerca: ${motivo.toLowerCase()}.`),
     traccia(u, 'ricerca riaperta', id, { motivo })
   ]);
   aggiorna();
@@ -489,10 +504,17 @@ function controllaOrari(o: Orari) {
   const messi = TAPPE.filter(([k]) => o[k]);
   for (let i = 1; i < messi.length; i++) if (o[messi[i][0]]! < o[messi[i - 1][0]]!) return `${messi[i][1]} è prima di ${messi[i - 1][1]}.`;
 }
-async function scriviOrari(u: Utente, id: number, o: Orari, altro?: { esito: string | null; note: string | null }): Promise<Esito> {
+const TESTI: Record<Tappa, (s: Squadra) => string> = {
+  uscita: s => `Uscita dal PCA${s.missione ? ` per la mission ${s.missione}` : ''}. Team leader ${s.componenti[0]?.nominativo ?? 'non indicato'}, ${s.componenti.length} ${s.componenti.length === 1 ? 'componente' : 'componenti'}.`,
+  inizio_battuta: s => `Inizio battuta${s.missione ? ` ${s.missione}` : ''}.`, termine_battuta: s => `Termine battuta${s.missione ? ` ${s.missione}` : ''}.`, rientro: () => 'Rientro al PCA.'
+};
+async function scriviOrari(u: Utente, rid: number, s: Squadra, o: Orari, altro?: { esito: string | null; note: string | null }): Promise<Esito> {
   const errore = controllaOrari(o);
   if (errore) return { errore };
-  await scrivi([{ sql: `UPDATE squadre SET uscita = ?, inizio_battuta = ?, termine_battuta = ?, rientro = ?${altro ? ', esito = ?, note = ?' : ''} WHERE id = ?`, args: [...TAPPE.map(([k]) => o[k]), ...(altro ? [altro.esito, altro.note] : []), id] },
+  const id = s.id, cambiate = TAPPE.map(([k]) => k).filter(k => o[k] !== s[k]);
+  await scrivi([
+    ...cambiate.map(k => (o[k] ? evento(u, rid, `squadra:${id}:${k}`, o[k], nomeSquadra(s), TESTI[k](s)) : annullaAutomatico(rid, `squadra:${id}:${k}`))),
+    { sql: `UPDATE squadre SET uscita = ?, inizio_battuta = ?, termine_battuta = ?, rientro = ?${altro ? ', esito = ?, note = ?' : ''} WHERE id = ?`, args: [...TAPPE.map(([k]) => o[k]), ...(altro ? [altro.esito, altro.note] : []), id] },
     traccia(u, 'orari squadra', id, o)]);
   aggiorna();
 }
@@ -504,7 +526,7 @@ export async function segnaTappa(f: FormData): Promise<Esito> {
   // Un doppio clic non deve segnare anche la tappa successiva.
   if (!s || prossima(s)?.[0] !== tappa) return { errore: 'Orario già registrato.' };
   if (tappa === 'uscita' && !haGps(s)) return { errore: SENZA_GPS };
-  return scriviOrari(u, id, { ...s, [tappa as Tappa]: adesso() });
+  return scriviOrari(u, rid, s, { ...s, [tappa as Tappa]: adesso() });
 }
 export async function salvaOrari(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
@@ -519,7 +541,7 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
     if (altra[0]) return { errore: `Non si può riaprire: ${c.nominativo} è ora nella squadra ${nomeSquadra(altra[0])}.` };
   }
   const esito = testo(f, 'esito');
-  return scriviOrari(u, id, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
+  return scriviOrari(u, rid, s, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
 }
 
 /* ---------- Cronologico ---------- */
@@ -527,16 +549,17 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
 export async function salvaEvento(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = testo(f, 'chi'), come = testo(f, 'come');
-  const evento = String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim();
+  const descrizione = String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim();
   if (!await aperta(rid)) return { errore: CHIUSA };
   if (!q) return { errore: 'Indica data e ora.' };
   if (q > adesso()) return { errore: 'La data e l\'ora sono nel futuro.' };
-  if (!chi || !evento) return { errore: 'Indica chi e che cosa è successo.' };
+  if (!chi || !descrizione) return { errore: 'Indica chi e che cosa è successo.' };
   if (come && !['P', 'T', 'R'].includes(come)) return { errore: 'Scegli come è arrivata l\'informazione.' };
-  const valori = [q, chi, come, evento, testo(f, 'coordinate1'), testo(f, 'coordinate2')];
+  const valori = [q, chi, come, descrizione, testo(f, 'coordinate1'), testo(f, 'coordinate2')];
   if (id) {
-    const [prima] = await leggi('SELECT quando, chi, come, evento, coordinate1, coordinate2 FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
+    const [prima] = await leggi<{ quando: string; origine: string | null }>('SELECT quando, chi, come, evento, coordinate1, coordinate2, origine FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
     if (!prima) return { errore: 'Evento non trovato o annullato.' };
+    if (prima.origine?.startsWith('squadra:') && prima.quando !== q) return { errore: 'Questo orario viene dalla squadra: correggilo in Composizione squadre, "Orari ed esito".' };
     await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ? WHERE id = ? AND ricerca_id = ?', args: [...valori, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
   } else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il) VALUES (?,?,?,?,?,?,?,?,?)', args: [...valori, rid, u.nome, adesso()] }]);
   aggiorna();
