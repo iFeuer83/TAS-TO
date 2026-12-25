@@ -27,7 +27,6 @@ export default async function Gestione({ params, searchParams }: { params: Promi
     {chiusa && <div className="scheda avviso"><p>Questa ricerca è chiusa e si può solo consultare.</p>
       {utente.ruolo === 'admin' && <Riapri id={r.id} nome={r.comune} />}</div>}
     <Esiti chiusure={c} />
-    {chiusa && <section className="scheda"><h2>Stampe</h2><p>Puoi stampare tutto senza riaprire la ricerca.</p><Link className="bottone" href={`/ricerca/${r.id}/stampe`}>Vai alle stampe</Link></section>}
     {attesa.length > 0 && <InAttesa righe={attesa} ricercaId={r.id} vicine={vicine} />}
     <div id="relazione"><Modulo key={`r${chiusa}`} azione={salvaRicerca} className={`scheda ${chiusa ? 'ferma' : ''}`}>
       <h2>Ricerca</h2><input type="hidden" name="id" value={r.id} />

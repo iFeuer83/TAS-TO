@@ -28,7 +28,6 @@ export default async function Home() {
       <span>{x.stato === 'aperta' ? `${x.presenti} presenti su ${x.totale}` : `${x.totale} soccorritori`}, {x.squadre} squadre{x.stato === 'chiusa' && riassunto(x) && <small>{riassunto(x)}</small>}</span>
       <span className="comandi">{x.stato === 'aperta' ? <Link className="bottone primario" href={`/ricerca/${x.id}`}>Lavora su questa</Link> : <>
         {admin && <Link className="bottone" href={`/ricerca/${x.id}/elenco`}>Consulta</Link>}
-        {admin && <Link className="bottone" href={`/ricerca/${x.id}/stampe`}>Stampe</Link>}
         <Riapri id={x.id} nome={x.comune} /></>}
         {admin && <Elimina id={x.id} nome={x.comune} relazione={x.numero_relazione ? `Relazione ${x.numero_relazione}/${x.anno_relazione}` : 'Senza numero di relazione'} persone={x.totale} squadre={x.squadre} />}</span>
     </li>);
