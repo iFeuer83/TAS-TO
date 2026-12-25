@@ -1,5 +1,5 @@
 import 'server-only';
-import { scrivi } from './db';
+import { leggi, scrivi } from './db';
 import { adesso } from './tempo';
 
 const COGNOMI = 'ALLASIA BERTONE CAVALLO DUTTO FERRERO GALLO GIORDANO LERDA MARTINI MONDINO NEGRO OLIVERO PELLEGRINO RIBERO ROSSO SERRA TESTA VIALE BIANCO COSTA FERRARI GRECO LOMBARDI MARINO RINALDI VITALE BRUNO COLOMBO GATTI MORETTI'.split(' ');
@@ -32,12 +32,13 @@ export function inventa(quanti: number, minuti: number) {
   });
 }
 
-/** Fa entrare gli arrivi ormai maturati. Nessun processo in attesa: succede quando qualcuno guarda la ricerca. */
-export async function faiArrivare(ricercaId: number) {
+/** Fa entrare gli arrivi ormai maturati. Nessun processo in attesa: succede quando qualcuno guarda l'app. */
+export async function faiArrivare() {
   const ora = adesso();
+  if (!(await leggi('SELECT 1 FROM arrivi_prova WHERE quando <= ? LIMIT 1', [ora])).length) return;
   await scrivi([
-    { sql: `INSERT OR IGNORE INTO presenze (id, nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, origine, da_controllare, motivi, simulata_per)
-        SELECT 's-' || ricerca_id || '-' || id, nominativo, grado, ente, specializzazione, provenienza, cellulare, quando, 'simulazione', motivi IS NOT NULL, motivi, ricerca_id
-        FROM arrivi_simulati WHERE ricerca_id = ? AND quando <= ?`, args: [ricercaId, ora] },
-    { sql: 'DELETE FROM arrivi_simulati WHERE ricerca_id = ? AND quando <= ?', args: [ricercaId, ora] }]);
+    { sql: `INSERT OR IGNORE INTO presenze (id, nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, origine, da_controllare, motivi, simulazione_id)
+        SELECT 's-' || simulazione_id || '-' || id, nominativo, grado, ente, specializzazione, provenienza, cellulare, quando, 'simulazione', motivi IS NOT NULL, motivi, simulazione_id
+        FROM arrivi_prova WHERE quando <= ?`, args: [ora] },
+    { sql: 'DELETE FROM arrivi_prova WHERE quando <= ?', args: [ora] }]);
 }

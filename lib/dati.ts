@@ -1,5 +1,6 @@
 import 'server-only';
 import { leggi } from './db';
+import type { Chiusura } from './esito';
 import { nomeSquadra, type Componente, type Missione, type Squadra } from './squadre';
 
 export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; coordinate: string | null; prova: number; inizio: string | null };
@@ -9,9 +10,17 @@ export type Sospesa = { id: string; nominativo: string; motivi: string | null; p
 
 const CAMPI = 'id, ricerca_id, nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza, da_controllare, motivi';
 
-export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number; squadre: number; in_arrivo: number; chiusa_il: string | null }>(
+const CAMPI_CHIUSURA = "r.motivo, r.codice, r.ritrovata_il, r.ritrovata_dove, r.ritrovata_squadra, r.ritrovata_altri, r.note_chiusura, (SELECT tipo || ' ' || numero FROM squadre WHERE id = r.ritrovata_squadra) squadra";
+export const chiusura = async (id: number) => (await leggi<Chiusura>(`SELECT ${CAMPI_CHIUSURA} FROM ricerche r WHERE r.id = ?`, [id]))[0];
+
+export type Simulazione = { id: number; arrivati: number; in_arrivo: number; ricerca_id: number | null };
+/** La simulazione in corso: ce n'e' al massimo una. */
+export const simulazione = async () => (await leggi<Simulazione>(`SELECT id, (SELECT COUNT(*) FROM presenze WHERE simulazione_id = s.id AND origine = 'simulazione') arrivati,
+  (SELECT COUNT(*) FROM arrivi_prova WHERE simulazione_id = s.id) in_arrivo, (SELECT MAX(id) FROM ricerche WHERE prova = s.id) ricerca_id FROM simulazioni s ORDER BY id DESC LIMIT 1`))[0] as Simulazione | undefined;
+
+export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number; squadre: number; chiusa_il: string | null } & Chiusura>(
   `SELECT r.id, r.comune, r.localita, r.numero_relazione, r.anno_relazione, r.stato, r.coordinate, r.prova, r.chiusa_il,
-     (SELECT COUNT(*) FROM arrivi_simulati WHERE ricerca_id = r.id) in_arrivo,
+     ${CAMPI_CHIUSURA},
      (SELECT COUNT(*) FROM presenze WHERE ricerca_id = r.id AND scartata = 0) totale,
      (SELECT COUNT(*) FROM squadre WHERE ricerca_id = r.id) squadre,
      (SELECT MIN(inizio) FROM turni WHERE ricerca_id = r.id) inizio,
@@ -27,9 +36,9 @@ export async function ricerca(id: number) {
 }
 export const turni = (id: number) => leggi<Turno>('SELECT * FROM turni WHERE ricerca_id = ? ORDER BY inizio, id', [id]);
 
-/** Registrazioni da assegnare. Quelle simulate si vedono solo dalla loro ricerca di prova, e viceversa. */
-export const inAttesa = (r?: Ricerca) => leggi<Presenza>(
-  `SELECT ${CAMPI} FROM presenze WHERE ricerca_id IS NULL AND scartata = 0 AND simulata_per IS ? ORDER BY arrivo, id`, [r?.prova ? r.id : null]);
+/** Registrazioni da assegnare. Quelle simulate restano sempre separate da quelle vere. */
+export const inAttesa = (simulazione = 0) => leggi<Presenza>(
+  `SELECT ${CAMPI} FROM presenze WHERE ricerca_id IS NULL AND scartata = 0 AND simulazione_id IS ? ORDER BY arrivo, id`, [simulazione || null]);
 
 export const presenti = (id: number) => leggi<Presenza>(
   `SELECT ${CAMPI} FROM presenze WHERE ricerca_id = ? AND partenza IS NULL AND scartata = 0 ORDER BY arrivo, id`, [id]);
@@ -92,3 +101,6 @@ export async function missioni(ricercaId: number): Promise<Missione[]> {
       'SELECT id, missione_id, tipo, numero, uscita, rientro, esito FROM squadre WHERE ricerca_id = ? AND missione_id IS NOT NULL ORDER BY COALESCE(uscita, \'9999\'), progressivo', [ricercaId])]);
   return m.map(x => ({ ...x, passaggi: s.filter(y => y.missione_id === x.id).map(y => ({ squadra_id: y.id, squadra: nomeSquadra(y), uscita: y.uscita, rientro: y.rientro, esito: y.esito })) }));
 }
+
+export const squadreUscite = (ricercaId: number) => leggi<{ id: number; tipo: string; numero: string; missione: string | null; rientro: string | null }>(
+  `SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.ricerca_id = ? AND s.uscita IS NOT NULL ORDER BY s.progressivo`, [ricercaId]);

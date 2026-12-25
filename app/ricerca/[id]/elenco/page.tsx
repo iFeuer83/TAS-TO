@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function PaginaElenco({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [righe, qui, sospese, attesa, v, attive] = await Promise.all([elenco(t, turni), presenti(r.id), r.prova ? [] : partenzeSospese(), inAttesa(r), voci(), squadreAttive(r.id)]);
+  const [righe, qui, sospese, attesa, v, attive] = await Promise.all([elenco(t, turni), presenti(r.id), r.prova ? [] : partenzeSospese(), inAttesa(r.prova), voci(), squadreAttive(r.id)]);
   return (<><Testata utente={utente} ricerca={r} attiva="elenco" turno={scelto} /><Aggiorna /><main className="ampio">
     <Elenco righe={righe} presenti={qui} sospese={sospese} ricercaId={r.id} giorno={t.inizio} ora={perInput(adesso())} adesso={adesso()} attive={attive} bloccato={chiusa} enti={v.enti} spec={v.spec} dati={<>
       <Intestazione titolo="Elenco soccorritori" r={r} t={t} />

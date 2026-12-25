@@ -10,7 +10,7 @@ import type { Ricerca } from '@/lib/dati';
 export default async function Testata({ utente, ricerca, attiva, turno }: { utente: Utente; ricerca?: Ricerca; attiva?: string; turno?: number }) {
   const p = ricerca?.stato === 'aperta' ? luogo(ricerca) : null;
   const fuori = p ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM squadre WHERE ricerca_id = ? AND uscita IS NOT NULL AND rientro IS NULL', [ricerca!.id]))[0].n : 0;
-  const arrivi = ricerca?.prova ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM arrivi_simulati WHERE ricerca_id = ?', [ricerca.id]))[0].n : 0;
+  const arrivi = ricerca?.prova ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM arrivi_prova WHERE simulazione_id = ?', [ricerca.prova]))[0].n : 0;
   const q = turno ? `?turno=${turno}` : '';
   return (
     <><header className="testata solo-schermo">
@@ -20,15 +20,15 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
         {ricerca && <span className="titolo" title={`${ricerca.comune}${ricerca.localita ? `, ${ricerca.localita}` : ''}`}>{ricerca.comune}{ricerca.localita && `, ${ricerca.localita}`}{ricerca.stato === 'chiusa' && ' (chiusa)'}</span>}
         {ricerca && <Link href={`/ricerca/${ricerca.id}${q}#relazione`} className="relazione"><i className={`led ${ricerca.numero_relazione ? 'verde' : 'manca'}`} />
           {ricerca.numero_relazione ? `Relazione ${ricerca.numero_relazione}/${ricerca.anno_relazione}` : 'N. relazione mancante'}</Link>}
-        {p && <MeteoTestata luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} href={`/ricerca/${ricerca!.id}/meteo${q}`} />}
+        {p && <MeteoTestata luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} />}
         <span className="utente">{utente.nome}{utente.ruolo === 'admin' && <Link href="/utenti">Utenti</Link>}
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>
       {ricerca && <nav>
-        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['meteo', '/meteo', 'variabile', 'Meteo e luce']] as const).map(([k, via, disegno, nome]) =>
+        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno']] as const).map(([k, via, disegno, nome]) =>
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>
     {!!ricerca?.prova && <p className="prova"><strong>SIMULAZIONE</strong> dati inventati<span className="solo-schermo">{arrivi ? `, ${arrivi} soccorritori ancora in arrivo` : ', sono arrivati tutti'}</span></p>}
-    {p && attiva !== 'meteo' && <AvvisiMeteo luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} href={`/ricerca/${ricerca!.id}/meteo${q}`} />}</>);
+    {p && <AvvisiMeteo luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} />}</>);
 }
