@@ -1,0 +1,86 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { risolviPartenza, salvaPresenza, togliPresenza } from '@/app/azioni';
+import type { Presenza, Sospesa } from '@/lib/dati';
+import { dataOra, oraBreve, perInput } from '@/lib/tempo';
+import Modulo from './Modulo';
+
+const parole = (s: string) => s.split(/\s+/);
+/** Propone un nome solo se e' l'unico compatibile; a confermare e' sempre l'operatore. */
+function proposta(s: Sospesa, presenti: Presenza[]) {
+  const a = parole(s.nominativo);
+  const v = presenti.filter(p => { const b = parole(p.nominativo); return a.every(x => b.includes(x)) || b.every(x => a.includes(x)); });
+  return v.length === 1 ? v[0].id : '';
+}
+
+type Props = { righe: Presenza[]; presenti: Presenza[]; sospese: Sospesa[]; ricercaId: number; giorno: string; ora: string; bloccato: boolean; enti: string[]; spec: string[] };
+
+export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, ora, bloccato, enti, spec }: Props) {
+  const [aperta, setAperta] = useState<Presenza | 'nuova' | null>(null);
+  const [cerca, setCerca] = useState('');
+  const [filtro, setFiltro] = useState('tutti');
+  const finestra = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
+  const p = aperta && aperta !== 'nuova' ? aperta : null;
+  const viste = righe.map((r, i) => ({ ...r, n: i + 1 })).filter(r =>
+    (filtro === 'tutti' || (filtro === 'presenti' ? !r.partenza : filtro === 'partiti' ? r.partenza : r.da_controllare)) &&
+    `${r.nominativo} ${r.cellulare} ${r.ente} ${r.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
+  const conta = { tutti: righe.length, presenti: righe.filter(r => !r.partenza).length, partiti: righe.filter(r => r.partenza).length, controllare: righe.filter(r => r.da_controllare).length };
+  const scelta = (nome: string, voci: string[], v?: string | null) => (
+    <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
+  return (<>
+    {sospese.length > 0 && !bloccato && (
+      <section className="scheda avviso solo-schermo">
+        <h2>Partenze da abbinare <span className="conta">{sospese.length}</span></h2>
+        {sospese.map(s => (
+          <Modulo key={s.id} azione={risolviPartenza} className="partenza" avviso="">
+            <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="risposta" value={s.id} />
+            <span><strong>{s.nominativo}</strong><small>{s.motivi}</small></span>
+            <select name="presenza" defaultValue={proposta(s, presenti)} aria-label={`A chi si riferisce la partenza di ${s.nominativo}`}><option value="">È partito…</option>{presenti.map(x => <option key={x.id} value={x.id}>{x.nominativo} (arrivo {dataOra(x.arrivo)})</option>)}</select>
+            <input type="datetime-local" name="ora" defaultValue={perInput(s.partenza)} aria-label="Ora di partenza" />
+            <button name="cosa" value="abbina">Abbina</button><button name="cosa" value="ignora">Ignora</button>
+          </Modulo>))}
+      </section>)}
+    <div className="strumenti solo-schermo">
+      <input type="search" placeholder="Cerca nominativo, cellulare, ente" aria-label="Cerca" value={cerca} onChange={e => setCerca(e.target.value)} />
+      {(['tutti', 'presenti', 'partiti', 'controllare'] as const).map(k => <button key={k} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{k === 'controllare' ? 'Da controllare' : k[0].toUpperCase() + k.slice(1)} {conta[k]}</button>)}
+      {!bloccato && <button className="primario" onClick={() => setAperta('nuova')}>Aggiungi soccorritore</button>}
+    </div>
+    <div className="scorri"><table className="gestionale">
+      <thead><tr><th>N°</th><th>Cognome nome (grado)</th><th>Ente / Amministrazione</th><th>Specializzazione / Ruolo</th><th>Provenienza</th><th>Cellulare</th><th>Ora arrivo</th><th>Ora partenza</th><th className="solo-schermo"></th></tr></thead>
+      <tbody>{viste.map(r => (
+        <tr key={r.id} className={`${r.da_controllare ? 'controllare' : ''} ${r.partenza ? 'partito' : ''}`}>
+          <td className="num">{r.n}</td>
+          <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}</td>
+          <td>{r.ente}</td><td>{r.specializzazione}</td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
+          <td className="num">{oraBreve(r.arrivo, giorno)}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
+          <td className="solo-schermo">{!bloccato && <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button>}</td>
+        </tr>))}
+        {!viste.length && <tr><td colSpan={9} className="vuoto">{righe.length ? 'Nessun nominativo corrisponde alla ricerca.' : 'Nessun soccorritore in questo turno. Assegna le registrazioni in attesa da Gestione ricerca, oppure aggiungine uno a mano.'}</td></tr>}
+      </tbody></table></div>
+    <dialog ref={finestra} onClose={() => setAperta(null)} aria-label="Dati soccorritore">
+      {aperta && <>
+        <Modulo key={p?.id ?? 'nuova'} azione={salvaPresenza} fatto={() => setAperta(null)}>
+          <h2>{p ? p.nominativo : 'Nuovo soccorritore'}</h2>
+          {p?.motivi && <p className="avviso">Da controllare: {p.motivi}. Salvando, la segnalazione viene chiusa.</p>}
+          <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={p?.id ?? ''} />
+          <div className="campi">
+            <label className="largo">Cognome e nome <input name="nominativo" defaultValue={p?.nominativo} required /></label>
+            <label>Grado (solo VV.F.) <input name="grado" defaultValue={p?.grado ?? ''} /></label>
+            <label>Cellulare <input name="cellulare" type="tel" defaultValue={p?.cellulare ?? ''} /></label>
+            <label>Ente {scelta('ente', enti, p?.ente)}</label>
+            <label>Specializzazione {scelta('specializzazione', spec, p?.specializzazione)}</label>
+            <label className="largo">Provenienza <input name="provenienza" defaultValue={p?.provenienza ?? ''} /></label>
+            <label>Arrivo <input type="datetime-local" name="arrivo" defaultValue={p ? perInput(p.arrivo) : ora} required /></label>
+            <label>Partenza <input type="datetime-local" name="partenza" defaultValue={perInput(p?.partenza)} /></label>
+          </div>
+          <button className="primario">Salva</button> <button type="button" onClick={() => setAperta(null)}>Annulla</button>
+        </Modulo>
+        {p && <Modulo azione={togliPresenza} fatto={() => setAperta(null)} conferma={`Togliere ${p.nominativo} da questa ricerca? Tornerà tra le registrazioni in attesa.`}>
+          <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={p.id} />
+          <button className="testo">Togli da questa ricerca</button>
+        </Modulo>}
+      </>}
+    </dialog>
+  </>);
+}

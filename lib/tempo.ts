@@ -1,0 +1,20 @@
+/** Ora italiana nel formato del database: "2026-12-23 08:30". */
+export function adesso(): string {
+  return new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16);
+}
+export const perInput = (s?: string | null) => (s ? s.replace(' ', 'T') : '');
+export function dataOra(s?: string | null) {
+  if (!s) return '';
+  const [d, o] = s.split(' ');
+  return `${d.split('-').reverse().join('/')} ${o ?? ''}`.trim();
+}
+/** Solo l'ora se il giorno e' quello del turno, altrimenti anche giorno e mese. */
+export function oraBreve(s: string | null, giorno: string) {
+  if (!s) return '';
+  const [d, o] = s.split(' ');
+  return d === giorno.slice(0, 10) ? o : `${d.slice(8)}/${d.slice(5, 7)} ${o}`;
+}
+export function oreTra(a: string, b: string) {
+  const ms = (x: string) => Date.parse(x.replace(' ', 'T') + ':00Z');
+  return (ms(b) - ms(a)) / 3600000;
+}
