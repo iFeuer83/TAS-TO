@@ -6,12 +6,12 @@ import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
-import { ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
+import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { chiaveNome } from '@/lib/nomi';
 import { inventa } from '@/lib/simulazione';
-import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
+import { adesso, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
 
@@ -232,7 +232,26 @@ export async function eliminaRicerca(f: FormData): Promise<Esito> {
     ...svuota('= ?', id),
     { sql: persone === 'attesa' ? 'UPDATE presenze SET ricerca_id = NULL WHERE ricerca_id = ?' : 'DELETE FROM presenze WHERE ricerca_id = ?', args: [id] },
     { sql: 'DELETE FROM ricerche WHERE id = ?', args: [id] },
+    ...(persone === 'elimina' ? [svuotaRisposte(adesso(-ORE_RECENTI * 60))] : []),
     traccia(u, 'ricerca eliminata', id, { comune: r.comune, localita: r.localita, relazione: r.numero_relazione, anno: r.anno_relazione, inizio: r.inizio, soccorritori: n, persone })
+  ]);
+  aggiorna();
+}
+
+/** Toglie i dati personali ma lascia l'identificativo: senza, lo script riporterebbe qui le righe ancora nel foglio. */
+const svuotaRisposte = (limite: string) => ({ sql: `UPDATE risposte_modulo SET nominativo = NULL, originale = '{}', motivi = NULL, stato = 'risolta' WHERE ${ORFANE} AND COALESCE(registrata_il, '') < ?`, args: [limite] });
+
+export async function pulisciRegistrazioni(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  if ((await leggi("SELECT 1 FROM ricerche WHERE stato = 'aperta' AND prova = 0")).length) return { errore: 'C\'è una ricerca aperta: chiudila prima di pulire.' };
+  // Chi si registra dopo che la pagina e' stata mostrata non viene mai cancellato.
+  const visto = quando(f, 'visto');
+  if (!visto) return { errore: 'Ricarica la pagina e riprova.' };
+  const limite = f.get('recenti') === 'si' && visto <= adesso() ? visto : adesso(-ORE_RECENTI * 60);
+  const [{ n }] = await leggi<{ n: number }>(`SELECT COUNT(*) n FROM presenze WHERE ${SENZA_RICERCA} AND ${REGISTRATA} < ?`, [limite]);
+  await scrivi([
+    { sql: `DELETE FROM presenze WHERE ${SENZA_RICERCA} AND ${REGISTRATA} < ? AND id NOT IN (SELECT presenza_id FROM squadra_componenti)`, args: [limite] },
+    svuotaRisposte(limite), traccia(u, 'registrazioni pulite', n)
   ]);
   aggiorna();
 }

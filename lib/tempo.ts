@@ -22,3 +22,5 @@ export function oreTra(a: string, b: string) {
 /** Entro questo tempo anche un operatore puo' riaprire una ricerca chiusa per sbaglio. */
 export const ORE_RIAPERTURA = 24;
 export const riapribile = (chiusaIl: string | null) => !!chiusaIl && oreTra(chiusaIl, adesso()) <= ORE_RIAPERTURA;
+/** Le registrazioni piu' giovani di cosi' si cancellano solo con una scelta esplicita. */
+export const ORE_RECENTI = 12;

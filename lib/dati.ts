@@ -112,3 +112,12 @@ export type ChiusuraStorica = Omit<Chiusura, 'ritrovata_squadra'> & { id: number
 export const chiusure = (ricercaId: number) => leggi<ChiusuraStorica>('SELECT * FROM chiusure WHERE ricerca_id = ? ORDER BY id DESC', [ricercaId]);
 
 export const operatoriTas = () => leggi<{ id: number; nome: string }>('SELECT id, nome FROM operatori_tas ORDER BY nome');
+
+/** Momento dell'invio dal modulo; per chi e' stato inserito a mano, l'ora di arrivo. */
+export const REGISTRATA = "COALESCE((SELECT registrata_il FROM risposte_modulo WHERE id = presenze.risposta_arrivo), arrivo, '')";
+export const SENZA_RICERCA = 'ricerca_id IS NULL AND simulazione_id IS NULL';
+/** Risposte del modulo ancora con dati personali ma senza un soccorritore collegato. */
+export const ORFANE = "originale <> '{}' AND NOT EXISTS (SELECT 1 FROM presenze p WHERE p.risposta_arrivo = risposte_modulo.id OR p.risposta_partenza = risposte_modulo.id)";
+export type DaPulire = { id: string; nominativo: string; quando: string; scartata: number; recente: number };
+export const daPulire = (limite: string) => leggi<DaPulire>(`SELECT id, nominativo, substr(${REGISTRATA}, 1, 16) quando, scartata, ${REGISTRATA} >= ? recente FROM presenze WHERE ${SENZA_RICERCA} ORDER BY quando`, [limite]);
+export const orfane = async (limite: string) => (await leggi<{ n: number }>(`SELECT COUNT(*) n FROM risposte_modulo WHERE ${ORFANE} AND COALESCE(registrata_il, '') < ?`, [limite]))[0].n;

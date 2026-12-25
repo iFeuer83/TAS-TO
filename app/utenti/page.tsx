@@ -3,14 +3,18 @@ import NuoviOperatori from '@/componenti/NuoviOperatori';
 import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
-import { operatoriTas } from '@/lib/dati';
+import Aggiorna from '@/componenti/Aggiorna';
+import Pulizia from '@/componenti/Pulizia';
+import { daPulire, operatoriTas, orfane } from '@/lib/dati';
+import { adesso, ORE_RECENTI } from '@/lib/tempo';
 import { leggi } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export default async function Utenti() {
   const io = await richiediUtente(true);
   const tutti = await leggi<{ id: number; nome: string; ruolo: string; attivo: number }>('SELECT id, nome, ruolo, attivo FROM utenti ORDER BY nome');
-  const operatori = await operatoriTas();
-  return (<><Testata utente={io} /><main>
+  const limite = adesso(-ORE_RECENTI * 60);
+  const [operatori, righe, residui, attive] = await Promise.all([operatoriTas(), daPulire(limite), orfane(limite), leggi<{ comune: string }>("SELECT comune FROM ricerche WHERE stato = 'aperta' AND prova = 0")]);
+  return (<><Testata utente={io} /><Aggiorna /><main>
     <section className="scheda"><h2>Operatori TAS 2 <span className="conta">{operatori.length}</span></h2>
       <p className="nota">Sono i nomi proposti nei dati del turno. Togliere un nome da qui non lo cancella dai turni già compilati.</p>
       <NuoviOperatori operatori={operatori} />
@@ -27,5 +31,6 @@ export default async function Utenti() {
         <button name="cosa" value="password">Cambia password</button>
         {u.id !== io.id && u.nome !== 'admin' && <button name="cosa" value="attivo">{u.attivo ? 'Disattiva' : 'Riattiva'}</button>}</Modulo>
         {u.id !== io.id && u.nome !== 'admin' && <Modulo azione={eliminaUtente} avviso="" className="tappa" conferma={`Eliminare l'utente ${u.nome}? Non potrà più entrare.`}><input type="hidden" name="id" value={u.id} /><button aria-label={`Elimina utente ${u.nome}`}>Elimina</button></Modulo>}</div>))}</section>
+    <Pulizia righe={righe} residui={residui} attive={attive.map(x => x.comune)} visto={adesso()} />
   </main></>);
 }
