@@ -8,6 +8,7 @@ import { leggi, scrivi } from '@/lib/db';
 import { leggiCoordinate } from '@/lib/luogo';
 import { ricerca, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
+import { inventa } from '@/lib/simulazione';
 import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
@@ -87,7 +88,7 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   if (coord && !leggiCoordinate(coord)) return { errore: 'Coordinate non valide: scrivi latitudine e longitudine decimali, per esempio 45.0703, 7.6869.' };
   if (rel && !anno) return { errore: 'Indica anche l\'anno della relazione.' };
   if (rel) {
-    const [doppia] = await leggi<{ comune: string }>('SELECT comune FROM ricerche WHERE numero_relazione = ? AND anno_relazione = ? AND id <> ?', [rel, anno, id]);
+    const [doppia] = await leggi<{ comune: string }>('SELECT comune FROM ricerche WHERE numero_relazione = ? AND anno_relazione = ? AND id <> ? AND prova = (SELECT prova FROM ricerche WHERE id = ?)', [rel, anno, id, id]);
     if (doppia) return { errore: `La relazione ${rel}/${anno} è già assegnata alla ricerca di ${doppia.comune}.` };
   }
   await scrivi([
@@ -171,13 +172,14 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
 export async function assegna(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), ids = f.getAll('presenza').map(String);
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const r = await aperta(rid);
+  if (!r) return { errore: CHIUSA };
   if (!ids.length) return { errore: 'Seleziona almeno un nominativo.' };
   const scarta = f.get('cosa') === 'scarta';
   await scrivi([
     ...ids.map(id => ({
-      sql: `UPDATE presenze SET ${scarta ? 'scartata = 1' : 'ricerca_id = ?'} WHERE id = ? AND ricerca_id IS NULL`,
-      args: scarta ? [id] : [rid, id]
+      sql: `UPDATE presenze SET ${scarta ? 'scartata = 1' : 'ricerca_id = ?'} WHERE id = ? AND ricerca_id IS NULL AND simulata_per IS ?`,
+      args: [...(scarta ? [] : [rid]), id, r.prova ? rid : null]
     })),
     traccia(u, scarta ? 'registrazioni scartate' : 'registrazioni assegnate', rid, ids)
   ]);
@@ -209,7 +211,7 @@ export async function salvaPresenza(f: FormData): Promise<Esito> {
   } else {
     const nuovo = `m-${randomUUID()}`;
     await scrivi([
-      { sql: "INSERT INTO presenze (nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza, id, ricerca_id, origine) VALUES (?,?,?,?,?,?,?,?,?,?,'manuale')", args: [...valori, nuovo, rid] },
+      { sql: "INSERT INTO presenze (nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza, id, ricerca_id, origine, simulata_per) VALUES (?,?,?,?,?,?,?,?,?,?,'manuale', (SELECT id FROM ricerche WHERE id = ? AND prova = 1))", args: [...valori, nuovo, rid, rid] },
       traccia(u, 'soccorritore inserito', nuovo)
     ]);
   }
@@ -388,4 +390,38 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
   }
   const esito = testo(f, 'esito');
   return scriviOrari(u, id, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
+}
+
+/* ---------- Simulazione (solo admin) ---------- */
+
+export async function creaSimulazione(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  const quanti = numero(f, 'quanti'), minuti = Number(f.get('minuti'));
+  if (!Number.isInteger(quanti) || quanti < 1 || quanti > 100 || ![0, 10, 30, 60, 120].includes(minuti)) return { errore: 'Scegli da 1 a 100 soccorritori e un tempo dall\'elenco.' };
+  const nuova = '(SELECT MAX(id) FROM ricerche WHERE prova = 1)';
+  await scrivi([
+    { sql: "INSERT INTO ricerche (comune, provincia, localita, prova) VALUES ('Torino (TO)', 'TO', 'SIMULAZIONE', 1)", args: [] },
+    { sql: `INSERT INTO turni (ricerca_id, inizio, turno_tas) VALUES (${nuova}, ?, 'PROVA')`, args: [adesso()] },
+    ...inventa(quanti, minuti).map(p => ({ sql: `INSERT INTO arrivi_simulati (ricerca_id, quando, nominativo, grado, ente, specializzazione, provenienza, cellulare, motivi) VALUES (${nuova},?,?,?,?,?,?,?,?)`, args: [p.quando, p.nominativo, p.grado, p.ente, p.spec, p.luogo, p.cellulare, p.motivi] })),
+    traccia(u, 'simulazione creata', quanti)
+  ]);
+  const [{ id }] = await leggi<{ id: number }>('SELECT MAX(id) id FROM ricerche WHERE prova = 1');
+  aggiorna();
+  redirect(`/ricerca/${id}`);
+}
+
+export async function eliminaSimulazione(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  const id = numero(f, 'id');
+  // Solo le ricerche di prova si possono eliminare.
+  if (!(await leggi('SELECT 1 FROM ricerche WHERE id = ? AND prova = 1', [id])).length) return { errore: 'Questa non è una simulazione.' };
+  await scrivi([
+    { sql: 'DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id = ?)', args: [id] },
+    { sql: 'DELETE FROM squadre WHERE ricerca_id = ?', args: [id] }, { sql: 'DELETE FROM missioni WHERE ricerca_id = ?', args: [id] },
+    { sql: 'DELETE FROM presenze WHERE simulata_per = ?', args: [id] }, { sql: 'DELETE FROM arrivi_simulati WHERE ricerca_id = ?', args: [id] },
+    { sql: 'DELETE FROM turni WHERE ricerca_id = ?', args: [id] }, { sql: 'DELETE FROM ricerche WHERE id = ? AND prova = 1', args: [id] },
+    traccia(u, 'simulazione eliminata', id)
+  ]);
+  aggiorna();
+  redirect('/');
 }

@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [attesa, qui, attive] = await Promise.all([chiusa ? [] : inAttesa(), presenti(r.id), squadreAttive(r.id)]);
+  const [attesa, qui, attive] = await Promise.all([chiusa ? [] : inAttesa(r), presenti(r.id), squadreAttive(r.id)]);
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;

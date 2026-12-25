@@ -2,15 +2,16 @@ import 'server-only';
 import { leggi } from './db';
 import { nomeSquadra, type Componente, type Missione, type Squadra } from './squadre';
 
-export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; coordinate: string | null; inizio: string | null };
+export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; coordinate: string | null; prova: number; inizio: string | null };
 export type Turno = { id: number; ricerca_id: number; turno_tas: string | null; inizio: string; fine: string | null; telefono_pca: string | null; canale_uhf: string | null; canale_vhf: string | null; turno_servizio: string | null; funzionario: string | null; capo_turno: string | null; operatori_tas2: string | null };
 export type Presenza = { id: string; ricerca_id: number | null; nominativo: string; grado: string | null; ente: string | null; specializzazione: string | null; provenienza: string | null; cellulare: string | null; arrivo: string | null; partenza: string | null; da_controllare: number; motivi: string | null };
 export type Sospesa = { id: string; nominativo: string; motivi: string | null; partenza: string };
 
 const CAMPI = 'id, ricerca_id, nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza, da_controllare, motivi';
 
-export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number; squadre: number; chiusa_il: string | null }>(
-  `SELECT r.id, r.comune, r.localita, r.numero_relazione, r.anno_relazione, r.stato, r.coordinate, r.chiusa_il,
+export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number; squadre: number; in_arrivo: number; chiusa_il: string | null }>(
+  `SELECT r.id, r.comune, r.localita, r.numero_relazione, r.anno_relazione, r.stato, r.coordinate, r.prova, r.chiusa_il,
+     (SELECT COUNT(*) FROM arrivi_simulati WHERE ricerca_id = r.id) in_arrivo,
      (SELECT COUNT(*) FROM presenze WHERE ricerca_id = r.id AND scartata = 0) totale,
      (SELECT COUNT(*) FROM squadre WHERE ricerca_id = r.id) squadre,
      (SELECT MIN(inizio) FROM turni WHERE ricerca_id = r.id) inizio,
@@ -19,15 +20,16 @@ export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number
 
 export async function ricerca(id: number) {
   const [r] = await leggi<Ricerca>(
-    `SELECT id, comune, localita, numero_relazione, anno_relazione, stato, coordinate,
+    `SELECT id, comune, localita, numero_relazione, anno_relazione, stato, coordinate, prova,
        (SELECT MIN(inizio) FROM turni WHERE ricerca_id = ricerche.id) inizio
      FROM ricerche WHERE id = ?`, [id]);
   return r as Ricerca | undefined;
 }
 export const turni = (id: number) => leggi<Turno>('SELECT * FROM turni WHERE ricerca_id = ? ORDER BY inizio, id', [id]);
 
-export const inAttesa = () => leggi<Presenza>(
-  `SELECT ${CAMPI} FROM presenze WHERE ricerca_id IS NULL AND scartata = 0 ORDER BY arrivo, id`);
+/** Registrazioni da assegnare. Quelle simulate si vedono solo dalla loro ricerca di prova, e viceversa. */
+export const inAttesa = (r?: Ricerca) => leggi<Presenza>(
+  `SELECT ${CAMPI} FROM presenze WHERE ricerca_id IS NULL AND scartata = 0 AND simulata_per IS ? ORDER BY arrivo, id`, [r?.prova ? r.id : null]);
 
 export const presenti = (id: number) => leggi<Presenza>(
   `SELECT ${CAMPI} FROM presenze WHERE ricerca_id = ? AND partenza IS NULL AND scartata = 0 ORDER BY arrivo, id`, [id]);

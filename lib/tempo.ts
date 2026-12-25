@@ -1,6 +1,6 @@
 /** Ora italiana nel formato del database: "2026-12-23 08:30". */
-export function adesso(): string {
-  return new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16);
+export function adesso(traMinuti = 0): string {
+  return new Date(Date.now() + traMinuti * 60000).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16);
 }
 export const perInput = (s?: string | null) => (s ? s.replace(' ', 'T') : '');
 export function dataOra(s?: string | null) {
