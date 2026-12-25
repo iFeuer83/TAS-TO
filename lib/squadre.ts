@@ -2,6 +2,10 @@ import { oreTra } from './tempo';
 export const TIPI = ['SA', 'PORTO', 'SAPR', 'SMZ', 'FLU', 'SAF', 'ELI', 'CINO', 'SAR'];
 export const MISSIONI = [['Z', 'Zona'], ['L', 'Linea'], ['P', 'Punto']] as const;
 export const MAX_COMPONENTI = 15;
+export const PROPRIO = 'PROPRIO';
+/** "07" e "7" sono lo stesso GPS. */
+export const pulisciGps = (s?: string | null) => String(s ?? '').trim().toUpperCase().replace(/^0+(?=\d+$)/, '') || null;
+export const nomeGps = (g: string | null) => (g === PROPRIO ? 'proprio' : g ?? '');
 export const ORE_BATTUTA = 3;
 export const TAPPE = [['uscita', 'Uscita PCA'], ['inizio_battuta', 'Inizio battuta'], ['termine_battuta', 'Termine battuta'], ['rientro', 'Rientro PCA']] as const;
 export type Tappa = (typeof TAPPE)[number][0];

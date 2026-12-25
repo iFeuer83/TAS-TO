@@ -3,7 +3,7 @@ import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
 import { squadra } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
-import { MAX_COMPONENTI, nomeSquadra, TAPPE } from '@/lib/squadre';
+import { MAX_COMPONENTI, nomeGps, nomeSquadra, TAPPE } from '@/lib/squadre';
 import { dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function ModuloSquadra({ params }: { params: Promise<{ id: string; sid: string }> }) {
@@ -26,7 +26,7 @@ export default async function ModuloSquadra({ params }: { params: Promise<{ id: 
       </tbody></table>
       <h2>COMPONENTI SQUADRA</h2>
       <table className="righe"><thead><tr><th>N°</th><th>COGNOME NOME (GRADO)</th><th>ENTE / AMM.</th><th>SPECIALIZZAZIONE</th><th>CELLULARE</th><th>GPS</th><th>ID. RADIO</th></tr></thead>
-        <tbody>{Array.from({ length: MAX_COMPONENTI }, (_, i) => c[i]).map((x, i) => <tr key={i}><td>{i + 1}</td><td>{x && `${x.nominativo}${x.grado ? ` (${x.grado})` : ''}`}</td><td>{x?.ente}</td><td>{x?.specializzazione}</td><td>{x?.cellulare}</td><td>{x?.gps}</td><td>{x?.radio}</td></tr>)}</tbody></table>
+        <tbody>{Array.from({ length: MAX_COMPONENTI }, (_, i) => c[i]).map((x, i) => <tr key={i}><td>{i + 1}</td><td>{x && `${x.nominativo}${x.grado ? ` (${x.grado})` : ''}`}</td><td>{x?.ente}</td><td>{x?.specializzazione}</td><td>{x?.cellulare}</td><td>{x && nomeGps(x.gps)}</td><td>{x?.radio}</td></tr>)}</tbody></table>
       <h2>ORARI <span>DATA {s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</span></h2>
       <table className="orari"><thead><tr>{TAPPE.map(([k, n]) => <th key={k}>{n.toUpperCase()}</th>)}</tr></thead><tbody><tr>{TAPPE.map(([k]) => <td key={k}>{oraBreve(s[k], giorno)}</td>)}</tr></tbody></table>
       <h2>ESITO</h2>

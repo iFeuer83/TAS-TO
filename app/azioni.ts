@@ -6,7 +6,7 @@ import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { ricerca, squadra, turni, presenti } from '@/lib/dati';
-import { MAX_COMPONENTI, MISSIONI, nomeSquadra, prossima, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
+import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { adesso } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
@@ -278,6 +278,9 @@ async function inSquadra(presenza: string, soloFuori = true) {
 }
 const fuoriCon = (nome: string, s: string) => `${nome} risulta ancora fuori con la squadra ${s}: registra prima il rientro della squadra.`;
 
+const SENZA_GPS = 'La squadra deve avere almeno un GPS, nostro o proprio: assegnalo da Modifica.';
+const haGps = (s: { componenti: { gps: string | null }[] }) => s.componenti.some(c => c.gps);
+
 export async function salvaSquadra(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), tid = numero(f, 'turno_id'), id = numero(f, 'id'), tipo = testo(f, 'tipo') ?? '', num = String(numero(f, 'numero'));
@@ -293,7 +296,18 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (!lista.length || lista.length > MAX_COMPONENTI) return { errore: `Una squadra ha da 1 a ${MAX_COMPONENTI} componenti.` };
   const [gemella] = await leggi("SELECT 1 FROM squadre WHERE ricerca_id = ? AND tipo = ? AND numero = ? AND id <> ?", [rid, tipo, num, id]);
   if (gemella) return { errore: `Esiste già una squadra ${tipo} ${num} in questa ricerca: usa un altro numero.` };
-  if (id && !await squadra(id, rid)) return { errore: 'Squadra non trovata.' };
+  const vecchia = id ? await squadra(id, rid) : undefined;
+  if (id && !vecchia) return { errore: 'Squadra non trovata.' };
+  const gps = lista.map(x => pulisciGps(x.gps)), nostri = gps.filter((g): g is string => !!g && g !== PROPRIO);
+  if (vecchia?.uscita && !gps.some(Boolean)) return { errore: SENZA_GPS };
+  const ripetuto = nostri.find((g, i) => nostri.indexOf(g) !== i);
+  if (ripetuto) return { errore: `Il GPS ${ripetuto} è assegnato due volte in questa squadra.` };
+  if (nostri.length && !vecchia?.rientro) {
+    const [g] = await leggi<{ gps: string; tipo: string; numero: string }>(
+      `SELECT c.gps, s.tipo, s.numero FROM squadra_componenti c JOIN squadre s ON s.id = c.squadra_id
+       WHERE s.ricerca_id = ? AND s.rientro IS NULL AND s.id <> ? AND c.gps IN (${nostri.map(() => '?').join(',')}) LIMIT 1`, [rid, id, ...nostri]);
+    if (g) return { errore: `Il GPS ${g.gps} è già assegnato alla squadra ${nomeSquadra(g)}.` };
+  }
   const segni = lista.map(() => '?').join(',');
   const persone = await leggi<{ id: string; nominativo: string; partenza: string | null }>(`SELECT id, nominativo, partenza FROM presenze WHERE ricerca_id = ? AND scartata = 0 AND id IN (${segni})`, [rid, ...lista.map(x => x.id)]);
   if (persone.length !== lista.length) return { errore: 'Un componente non fa più parte della ricerca.' };
@@ -314,7 +328,7 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
       : { sql: `INSERT INTO squadre (ricerca_id, turno_id, progressivo, tipo, numero, missione_id)
           SELECT ?, id, (SELECT COALESCE(MAX(progressivo), 0) + 1 FROM squadre WHERE ricerca_id = ?), ?, ?, ${rifM.sql} FROM turni WHERE id = ? AND ricerca_id = ?`, args: [rid, rid, tipo, num, ...rifM.args, tid, rid] },
     ...(id ? [{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }] : []),
-    ...lista.map((x, i) => ({ sql: `INSERT INTO squadra_componenti (squadra_id, presenza_id, posizione, gps, radio) VALUES (${rif.sql}, ?, ?, ?, ?)`, args: [...rif.args, x.id, i + 1, pulito(x.gps), pulito(x.radio)] })),
+    ...lista.map((x, i) => ({ sql: `INSERT INTO squadra_componenti (squadra_id, presenza_id, posizione, gps, radio) VALUES (${rif.sql}, ?, ?, ?, ?)`, args: [...rif.args, x.id, i + 1, gps[i], pulito(x.radio)] })),
     traccia(u, id ? 'squadra modificata' : 'squadra creata', id || rid, { tipo, num, mission: scelta, lista })
   ]);
   aggiorna();
@@ -349,6 +363,7 @@ export async function segnaTappa(f: FormData): Promise<Esito> {
   const s = await squadra(id, rid);
   // Un doppio clic non deve segnare anche la tappa successiva.
   if (!s || prossima(s)?.[0] !== tappa) return { errore: 'Orario già registrato.' };
+  if (tappa === 'uscita' && !haGps(s)) return { errore: SENZA_GPS };
   return scriviOrari(u, id, { ...s, [tappa as Tappa]: adesso() });
 }
 export async function salvaOrari(f: FormData): Promise<Esito> {
@@ -358,6 +373,7 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
   const s = await squadra(id, rid);
   if (!s) return { errore: 'Squadra non trovata.' };
   const o = Object.fromEntries(TAPPE.map(([k]) => [k, quando(f, k)])) as Orari;
+  if (!s.uscita && o.uscita && !haGps(s)) return { errore: SENZA_GPS };
   if (s.rientro && !o.rientro) for (const c of s.componenti) {
     const altra = await leggi<{ tipo: string; numero: string | null }>('SELECT s.tipo, s.numero FROM squadre s JOIN squadra_componenti c ON c.squadra_id = s.id WHERE c.presenza_id = ? AND s.rientro IS NULL AND s.id <> ?', [c.presenza_id, id]);
     if (altra[0]) return { errore: `Non si può riaprire: ${c.nominativo} è ora nella squadra ${nomeSquadra(altra[0])}.` };
