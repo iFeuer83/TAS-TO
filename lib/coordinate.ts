@@ -34,8 +34,16 @@ export function leggiCoordinate(testo?: string | null): Punto | null {
   return p && p.lat > 35 && p.lat < 48 && p.lon > 6 && p.lon < 19 ? p : null;
 }
 
-/** Forma salvata: 7 decimali, circa un centimetro. */
-export const salvabile = (p: Punto) => `${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}`;
+/** In quale dei tre formati e' scritto un testo: 0 gradi decimali (o UTM), 1 gradi primi secondi, 2 gradi e primi. */
+export function formatoDi(testo?: string | null) {
+  const s = String(testo ?? ''), n = (s.includes('.') ? s.replace(/,/g, ' ') : s.replace(/,(?=\d)/g, '.')).match(/\d+(?:\.\d+)?/g)?.length;
+  return n === 6 ? 1 : n === 4 ? 2 : 0;
+}
+/** Forma salvata: resta nel formato scritto dall'operatore, con precisione di pochi centimetri. */
+export function salvabile(testo?: string | null): string | null {
+  const p = leggiCoordinate(testo), f = formatoDi(testo);
+  return p && (f ? formati(p)[f] : `${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}`);
+}
 export const FORMATI = [['Gradi decimali', '45.07030° N, 7.68690° E'], ['Gradi, primi e secondi', '45° 04\' 13.080" N, 7° 41\' 12.840" E'], ['Gradi e primi decimali', '45° 04.21800\' N, 7° 41.21400\' E']] as const;
 /** Il punto nei tre formati. Si arrotonda sull'unita' piu' piccola, cosi' non escono mai 60 secondi. */
 export function formati(p: Punto): string[] {

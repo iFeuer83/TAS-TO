@@ -1,5 +1,6 @@
 import { oreTra } from './tempo';
-export const TIPI = ['SA', 'PORTO', 'SAPR', 'SMZ', 'FLU', 'SAF', 'ELI', 'CINO', 'SAR'];
+/** Prima le squadre piu' frequenti. */
+export const TIPI = ['SAR', 'CINO', 'SAF', 'SAPR', 'FLU', 'SMZ', 'SA', 'ELI', 'PORTO'];
 export const MISSIONI = [['Z', 'Zona'], ['L', 'Linea'], ['P', 'Punto']] as const;
 export const MAX_COMPONENTI = 15;
 export const PROPRIO = 'PROPRIO';

@@ -115,7 +115,7 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   if ('errore' in x) return { errore: x.errore };
   const { rel, anno } = x;
   await scrivi([
-    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [testo(f, 'localita'), coord, rel, rel ? anno : null, id] },
+    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [testo(f, 'localita'), salvabile(coord), rel, rel ? anno : null, id] },
     traccia(u, 'ricerca modificata', id, { rel, anno })
   ]);
   aggiorna();
@@ -195,7 +195,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     const s = sq ? await squadra(sq, id) : undefined;
     if (sq && !s?.uscita) return { errore: 'La squadra scelta non risulta uscita in questa ricerca.' };
     if (s) nomeSq = `${nomeSquadra(s)}${s.missione ? `, mission ${s.missione}` : ''}`;
-    trovata = [Number(codice), il, dove, sq, sq ? null : altri];
+    trovata = [Number(codice), il, salvabile(dove), sq, sq ? null : altri];
   }
   const ora = adesso(), [codice, il, dove, , altri] = trovata;
   await scrivi([
@@ -558,7 +558,7 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
   if (!chi || !descrizione) return { errore: 'Indica chi e che cosa è successo.' };
   if (come && !['P', 'T', 'R'].includes(come)) return { errore: 'Scegli come è arrivata l\'informazione.' };
   const scritte = testo(f, 'coordinate'), punto = leggiCoordinate(scritte);
-  let coord: (string | null)[] = [punto && salvabile(punto), null];
+  let coord: (string | null)[] = [salvabile(scritte), null];
   if (id) {
     const [prima] = await leggi<{ quando: string; origine: string | null; coordinate1: string | null; coordinate2: string | null }>('SELECT quando, chi, come, evento, coordinate1, coordinate2, origine FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
     if (!prima) return { errore: 'Evento non trovato o annullato.' };
