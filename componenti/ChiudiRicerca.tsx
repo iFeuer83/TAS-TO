@@ -5,6 +5,7 @@ import { chiudiRicerca } from '@/app/azioni';
 import type { Ricerca } from '@/lib/dati';
 import { CODICI, MOTIVI, type Chiusura } from '@/lib/esito';
 import { perInput } from '@/lib/tempo';
+import CampoCoordinate from './Coordinate';
 import Modulo from './Modulo';
 
 export default function ChiudiRicerca({ r, c, squadre, anno, ora, avviso }: { r: Ricerca; c: Chiusura; squadre: { id: number; nome: string }[]; anno: number; ora: string; avviso: string }) {
@@ -28,8 +29,8 @@ export default function ChiudiRicerca({ r, c, squadre, anno, ora, avviso }: { r:
         <h3>Ritrovamento</h3>
         <div className="campi">
           <label>Data e ora <input type="datetime-local" name="ritrovata_il" defaultValue={perInput(c.ritrovata_il) || ora} required /></label>
-          <label className="largo">Coordinate <input name="ritrovata_dove" defaultValue={c.ritrovata_dove ?? ''} placeholder="45.0703, 7.6869 oppure 32T 396600 4991700" required={!ignote} disabled={ignote} /></label>
-          <label className="spunta"><input type="checkbox" checked={ignote} onChange={e => setIgnote(e.target.checked)} /> Non disponibili</label>
+          <label className="spunta"><input type="checkbox" checked={ignote} onChange={e => setIgnote(e.target.checked)} /> Coordinate non disponibili</label>
+          <CampoCoordinate nome="ritrovata_dove" titolo="Coordinate del ritrovamento" valore={c.ritrovata_dove} obbligatorie spente={ignote} />
         </div>
         <h3>Chi l&apos;ha ritrovata?</h3>{scelte('chi', [['squadra', 'Una squadra partita dall\'UCL'], ['altri', 'Altre persone, non coinvolte nella ricerca']], chi, setChi)}
         <div className="campi">

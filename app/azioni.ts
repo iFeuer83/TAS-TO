@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
 import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
-import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
+import { ESEMPI, leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
@@ -557,13 +557,18 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
   if (q > adesso()) return { errore: 'La data e l\'ora sono nel futuro.' };
   if (!chi || !descrizione) return { errore: 'Indica chi e che cosa è successo.' };
   if (come && !['P', 'T', 'R'].includes(come)) return { errore: 'Scegli come è arrivata l\'informazione.' };
-  const valori = [q, chi, come, descrizione, testo(f, 'coordinate1'), testo(f, 'coordinate2')];
+  const scritte = testo(f, 'coordinate'), punto = leggiCoordinate(scritte);
+  let coord: (string | null)[] = [punto && salvabile(punto), null];
   if (id) {
-    const [prima] = await leggi<{ quando: string; origine: string | null }>('SELECT quando, chi, come, evento, coordinate1, coordinate2, origine FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
+    const [prima] = await leggi<{ quando: string; origine: string | null; coordinate1: string | null; coordinate2: string | null }>('SELECT quando, chi, come, evento, coordinate1, coordinate2, origine FROM cronologico WHERE id = ? AND ricerca_id = ? AND annullata = 0', [id, rid]);
     if (!prima) return { errore: 'Evento non trovato o annullato.' };
+    // Le righe registrate prima, in formati non convertibili, si possono salvare senza riscrivere le coordinate.
+    if (scritte && !punto && scritte === [prima.coordinate1, prima.coordinate2].filter(Boolean).join(' ')) coord = [prima.coordinate1, prima.coordinate2];
+    else if (scritte && !punto) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
     if (prima.origine?.startsWith('squadra:') && prima.quando !== q) return { errore: 'Questo orario viene dalla squadra: correggilo in Composizione squadre, "Orari ed esito".' };
-    await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ? WHERE id = ? AND ricerca_id = ?', args: [...valori, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
-  } else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il) VALUES (?,?,?,?,?,?,?,?,?)', args: [...valori, rid, u.nome, adesso()] }]);
+    await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ? WHERE id = ? AND ricerca_id = ?', args: [q, chi, come, descrizione, ...coord, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
+  } else if (scritte && !punto) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
+  else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il) VALUES (?,?,?,?,?,?,?,?,?)', args: [q, chi, come, descrizione, ...coord, rid, u.nome, adesso()] }]);
   aggiorna();
 }
 /** Un registro non si cancella: la riga resta, barrata. */

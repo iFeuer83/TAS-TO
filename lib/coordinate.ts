@@ -1,5 +1,5 @@
 export type Punto = { lat: number; lon: number };
-export const ESEMPI = 'per esempio 45.0703, 7.6869 oppure 45°04\'13" N 7°41\'13" E oppure 32T 396600 4991700';
+export const ESEMPI = 'per esempio 45.07030 7.68690, oppure 45° 04\' 13.080" N 7° 41\' 12.840" E, oppure 45° 04.21800\' N 7° 41.21400\' E';
 
 /** Da UTM WGS84 a gradi (formule di Snyder, precisione ben sotto il metro). */
 function daUtm(fuso: number, est: number, nord: number): Punto {
@@ -13,19 +13,34 @@ function daUtm(fuso: number, est: number, nord: number): Punto {
   return { lat: +(lat * g).toFixed(6), lon: +(lon * g + fuso * 6 - 183).toFixed(6) };
 }
 
-/** Accetta gradi decimali, gradi e primi, gradi primi e secondi, UTM WGS84 (fuso 32 se non indicato). */
+const MASSIMI = [Infinity, 60, 60];
+/** Accetta gradi decimali, gradi e primi, gradi primi e secondi (anche senza simboli: 45 4 13.08 7 41 12.84) e UTM WGS84. */
 export function leggiCoordinate(testo?: string | null): Punto | null {
-  const s = String(testo ?? '').toUpperCase().replace(/[’′]/g, "'").replace(/[”″]|''/g, '"').replace(/º/g, '°').trim();
+  const s = String(testo ?? '').toUpperCase().trim();
   let p: Punto | null = null;
   const utm = /^(?:UTM\s*)?(?:(3[1-4])\s*[STN]?\s+)?E?\s*(\d{6})(?:\.\d+)?\s*M?E?\s*[,; ]\s*N?\s*(\d{7})(?:\.\d+)?\s*M?N?$/.exec(s);
   if (utm) p = daUtm(Number(utm[1] ?? 32), Number(utm[2]), Number(utm[3]));
-  else if (s.includes('°')) {
-    const v = [...s.matchAll(/([NE])?\s*(\d{1,3}(?:[.,]\d+)?)\s*°\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*'\s*)?(?:(\d{1,2}(?:[.,]\d+)?)\s*"\s*)?([NE])?/g)].map(m => ({ asse: m[5] ?? m[1], g: [m[2], m[3], m[4]].reduce((t, x, i) => t + Number((x ?? '0').replace(',', '.')) / 60 ** i, 0) }));
-    if (v.length === 2) { const [a, b] = v[0].asse === 'E' || v[1].asse === 'N' ? [v[1], v[0]] : v; p = { lat: +a.g.toFixed(6), lon: +b.g.toFixed(6) }; }
-  } else {
-    const m = /^(\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(\d{1,2}(?:\.\d+)?)$/.exec(s);
-    if (m) p = { lat: Number(m[1]), lon: Number(m[2]) };
+  else if (/^[\d\s.,;:°º'’′"”″NE+-]+$/.test(s) && !/-/.test(s)) {
+    // La virgola e' decimale solo se non ci sono punti: "45,0703 7,6869" ma "45.0703,7.6869".
+    const t = s.includes('.') ? s.replace(/,/g, ' ') : s.replace(/,(?=\d)/g, '.'), n = (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number), k = n.length / 2;
+    if (k === 1 || k === 2 || k === 3) {
+      const parti = [n.slice(0, k), n.slice(k)], valide = parti.every(x => x.every((v, i) => v < MASSIMI[i] && (i === k - 1 || Number.isInteger(v))));
+      const [a, b] = parti.map(x => x.reduce((tot, v, i) => tot + v / 60 ** i, 0));
+      const lettere = t.replace(/[^NE]/g, ''), scambiate = lettere === 'EN';
+      if (valide && ['', 'NE', 'EN'].includes(lettere)) p = scambiate ? { lat: b, lon: a } : { lat: a, lon: b };
+    }
   }
   // Territorio italiano con un po' di margine: intercetta anche latitudine e longitudine invertite.
   return p && p.lat > 35 && p.lat < 48 && p.lon > 6 && p.lon < 19 ? p : null;
+}
+
+/** Forma salvata: 7 decimali, circa un centimetro. */
+export const salvabile = (p: Punto) => `${p.lat.toFixed(7)}, ${p.lon.toFixed(7)}`;
+export const FORMATI = [['Gradi decimali', '45.07030° N, 7.68690° E'], ['Gradi, primi e secondi', '45° 04\' 13.080" N, 7° 41\' 12.840" E'], ['Gradi e primi decimali', '45° 04.21800\' N, 7° 41.21400\' E']] as const;
+/** Il punto nei tre formati. Si arrotonda sull'unita' piu' piccola, cosi' non escono mai 60 secondi. */
+export function formati(p: Punto): string[] {
+  const due = (n: number, d = 0) => n.toFixed(d).padStart(d ? d + 3 : 2, '0');
+  const dms = (g: number) => { const m = Math.round(g * 3600000); return `${Math.floor(m / 3600000)}° ${due(Math.floor(m / 60000) % 60)}' ${due((m % 60000) / 1000, 3)}"`; };
+  const dm = (g: number) => { const m = Math.round(g * 6000000); return `${Math.floor(m / 6000000)}° ${due((m % 6000000) / 100000, 5)}'`; };
+  return [(g: number) => `${g.toFixed(5)}°`, dms, dm].map(f => `${f(p.lat)} N, ${f(p.lon)} E`);
 }

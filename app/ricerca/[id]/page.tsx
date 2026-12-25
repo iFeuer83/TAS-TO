@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { salvaRicerca, salvaTurno } from '@/app/azioni';
 import Aggiorna from '@/componenti/Aggiorna';
 import InAttesa from '@/componenti/InAttesa';
+import CampoCoordinate from '@/componenti/Coordinate';
 import Esiti from '@/componenti/Esiti';
 import Modulo from '@/componenti/Modulo';
 import OperatoriTas from '@/componenti/OperatoriTas';
@@ -34,7 +35,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <label>Numero relazione <input name="numero_relazione" defaultValue={r.numero_relazione ?? ''} className={r.numero_relazione ? '' : 'manca'} /></label>
         <label>Anno <input name="anno_relazione" type="number" min={2000} max={2100} defaultValue={r.anno_relazione ?? Number((r.inizio ?? adesso()).slice(0, 4))} /></label>
         <label className="largo">Località (facoltativa) <input name="localita" defaultValue={r.localita ?? ''} /></label>
-        <label className="largo">Coordinate della zona, per il meteo (facoltative) <input name="coordinate" defaultValue={r.coordinate ?? ''} placeholder="45.0703, 7.6869 oppure 32T 396600 4991700" /></label>
+        <CampoCoordinate nome="coordinate" titolo="Coordinate della zona, per il meteo (facoltative)" valore={r.coordinate} />
       </div>
       <p className="nota">Meteo: previsioni automatiche <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0). Non sostituiscono le allerte ufficiali di <a href="https://www.arpa.piemonte.it/temi/meteo" target="_blank" rel="noreferrer">Arpa Piemonte</a>.</p>
       {!chiusa && <button className="primario">Salva</button>}
