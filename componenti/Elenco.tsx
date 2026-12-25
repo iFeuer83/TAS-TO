@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { risolviPartenza, salvaPresenza, togliPresenza } from '@/app/azioni';
 import type { Presenza, Sospesa } from '@/lib/dati';
-import { dataOra, oraBreve, perInput } from '@/lib/tempo';
+import { dataOra, oraBreve, oreTra, perInput } from '@/lib/tempo';
 import Modulo from './Modulo';
 
 const parole = (s: string) => s.split(/\s+/);
@@ -13,9 +13,13 @@ function proposta(s: Sospesa, presenti: Presenza[]) {
   return v.length === 1 ? v[0].id : '';
 }
 
-type Props = { righe: Presenza[]; presenti: Presenza[]; sospese: Sospesa[]; ricercaId: number; giorno: string; ora: string; bloccato: boolean; enti: string[]; spec: string[] };
+const ORE_LIMITE = 6;
 
-export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, ora, bloccato, enti, spec }: Props) {
+type Props = { righe: Presenza[]; presenti: Presenza[]; sospese: Sospesa[]; ricercaId: number; giorno: string; ora: string; riferimento: string; dati: ReactNode; comandi: ReactNode; bloccato: boolean; enti: string[]; spec: string[] };
+
+export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, ora, riferimento, dati, comandi, bloccato, enti, spec }: Props) {
+  const ore = (r: Presenza) => (r.partenza || !r.arrivo ? 0 : oreTra(r.arrivo, riferimento));
+  const oltre = (r: Presenza) => ore(r) > ORE_LIMITE;
   const [aperta, setAperta] = useState<Presenza | 'nuova' | null>(null);
   const [cerca, setCerca] = useState('');
   const [filtro, setFiltro] = useState('tutti');
@@ -23,12 +27,19 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
   useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
   const p = aperta && aperta !== 'nuova' ? aperta : null;
   const viste = righe.map((r, i) => ({ ...r, n: i + 1 })).filter(r =>
-    (filtro === 'tutti' || (filtro === 'presenti' ? !r.partenza : filtro === 'partiti' ? r.partenza : r.da_controllare)) &&
+    (filtro === 'tutti' || (filtro === 'presenti' ? !r.partenza : filtro === 'partiti' ? r.partenza : filtro === 'oltre' ? oltre(r) : r.da_controllare)) &&
     `${r.nominativo} ${r.cellulare} ${r.ente} ${r.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
-  const conta = { tutti: righe.length, presenti: righe.filter(r => !r.partenza).length, partiti: righe.filter(r => r.partenza).length, controllare: righe.filter(r => r.da_controllare).length };
+  const conta = { tutti: righe.length, presenti: righe.filter(r => !r.partenza).length, partiti: righe.filter(r => r.partenza).length, oltre: righe.filter(oltre).length, controllare: righe.filter(r => r.da_controllare).length };
   const scelta = (nome: string, voci: string[], v?: string | null) => (
     <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
+  const riquadri = [['tutti', 'Totale'], ['presenti', 'Sul campo'], ['oltre', `Sul campo da più di ${ORE_LIMITE} ore`], ['partiti', 'Rientrati'], ['controllare', 'Da controllare']] as const;
   return (<>
+    <div className="intestazione">
+      {dati}
+      <div className="contatori solo-schermo">{riquadri.map(([k, titolo]) => (
+        <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><strong>{conta[k]}</strong>{titolo}</button>))}</div>
+    </div>
+    {comandi}
     {sospese.length > 0 && !bloccato && (
       <section className="scheda avviso solo-schermo">
         <h2>Partenze da abbinare <span className="conta">{sospese.length}</span></h2>
@@ -43,7 +54,6 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
       </section>)}
     <div className="strumenti solo-schermo">
       <input type="search" placeholder="Cerca nominativo, cellulare, ente" aria-label="Cerca" value={cerca} onChange={e => setCerca(e.target.value)} />
-      {(['tutti', 'presenti', 'partiti', 'controllare'] as const).map(k => <button key={k} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{k === 'controllare' ? 'Da controllare' : k[0].toUpperCase() + k.slice(1)} {conta[k]}</button>)}
       {!bloccato && <button className="primario" onClick={() => setAperta('nuova')}>Aggiungi soccorritore</button>}
     </div>
     <div className="scorri"><table className="gestionale">
@@ -53,10 +63,10 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
           <td className="num">{r.n}</td>
           <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}</td>
           <td>{r.ente}</td><td>{r.specializzazione}</td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
-          <td className="num">{oraBreve(r.arrivo, giorno)}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
+          <td className="num">{oraBreve(r.arrivo, giorno)}{oltre(r) && <small className="oltre solo-schermo">da {Math.floor(ore(r))} ore</small>}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
           <td className="solo-schermo">{!bloccato && <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button>}</td>
         </tr>))}
-        {!viste.length && <tr><td colSpan={9} className="vuoto">{righe.length ? 'Nessun nominativo corrisponde alla ricerca.' : 'Nessun soccorritore in questo turno. Assegna le registrazioni in attesa da Gestione ricerca, oppure aggiungine uno a mano.'}</td></tr>}
+        {!viste.length && <tr><td colSpan={9} className="vuoto">{righe.length ? 'Nessun nominativo corrisponde al filtro.' : 'Nessun soccorritore in questo turno. Assegna le registrazioni in attesa da Gestione ricerca, oppure aggiungine uno a mano.'}</td></tr>}
       </tbody></table></div>
     <dialog ref={finestra} onClose={() => setAperta(null)} aria-label="Dati soccorritore">
       {aperta && <>

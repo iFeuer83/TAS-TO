@@ -8,7 +8,7 @@ export default function Testata({ utente, ricerca, attiva, turno }: { utente: Ut
   return (
     <header className="testata solo-schermo">
       <div className="riga">
-        <Link href="/" className="marchio"><img src="/logo.png" alt="" width={44} height={44} /> TAS-TO</Link>
+        <Link href="/" className="marchio"><img src="/logo.png" alt="" width={52} height={52} /><span>Gestionale TAS-TO<small>Comando Vigili del Fuoco Torino</small><small>© by F.R.</small></span></Link>
         {ricerca && <span className="titolo">{ricerca.comune}{ricerca.localita && `, ${ricerca.localita}`}{ricerca.stato === 'chiusa' && ' (chiusa)'}</span>}
         {ricerca && <Link href={`/ricerca/${ricerca.id}${q}#relazione`} className="relazione"><i className={`led ${ricerca.numero_relazione ? 'verde' : 'manca'}`} />
           {ricerca.numero_relazione ? `Relazione ${ricerca.numero_relazione}/${ricerca.anno_relazione}` : 'N. relazione mancante'}</Link>}
