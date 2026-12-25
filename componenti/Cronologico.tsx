@@ -4,6 +4,7 @@ import { annullaEvento, salvaEvento } from '@/app/azioni';
 import type { Evento } from '@/lib/dati';
 import { dataOra, perInput } from '@/lib/tempo';
 import Modulo from './Modulo';
+import Stampa from './Stampa';
 
 export const COME = [['P', 'Persona'], ['T', 'Telefono'], ['R', 'Radio']] as const;
 
@@ -37,7 +38,7 @@ export default function Cronologico({ eventi, nomi, ricercaId, ora, bloccato }: 
     <div className="strumenti solo-schermo">
       <input type="search" placeholder="Cerca negli eventi" aria-label="Cerca negli eventi" value={cerca} onChange={e => setCerca(e.target.value)} />
       <select aria-label="Giorno" value={giorno} onChange={e => setGiorno(e.target.value)}><option value="">Tutti i giorni</option>{giorni.map(g => <option key={g} value={g}>{dataOra(g)}</option>)}</select>
-      <button onClick={() => window.print()}>Stampa</button><a className="bottone" href={`/ricerca/${ricercaId}/cronologico/csv`}>Esporta per Excel</a></div>
+      <Stampa /><a className="bottone" href={`/ricerca/${ricercaId}/cronologico/csv`}>Esporta per Excel</a></div>
     <div className="scorri"><table className="gestionale cronologico">
       <thead><tr><th>Data</th><th>Ora</th><th>Chi</th><th>Come<small>P = di persona<br />T = telefono<br />R = radio</small></th><th>Informazioni - Evento</th><th>Coordinate<small>(map datum WGS 84)</small></th><th className="solo-schermo"></th></tr></thead>
       <tbody>{viste.map(e => <tr key={e.id} className={e.annullata ? 'annullata' : ''}>

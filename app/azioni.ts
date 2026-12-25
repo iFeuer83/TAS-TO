@@ -132,7 +132,9 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   const servizio = f.getAll('turno_servizio').map(String), vhf = testo(f, 'canale_vhf');
   if (servizio.some(x => !TURNI_TAS.includes(x))) return { errore: 'Turno di servizio non valido.' };
   if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
-  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : testo(f, c)));
+  const pca = testo(f, 'telefono_pca')?.replace(/[\s.\-\/]/g, '') || null;
+  if (pca && !/^\+?\d{3,15}$/.test(pca)) return { errore: 'Il telefono PCA deve contenere solo il numero.' };
+  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : testo(f, c)));
   await scrivi([
     { sql: `UPDATE turni SET inizio = ?, fine = ?, ${CAMPI_TURNO.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND ricerca_id = ?`, args: [inizio, fine, ...valori, id, rid] },
     traccia(u, 'turno modificato', id)
