@@ -9,6 +9,7 @@ import { ESEMPI, leggiCoordinate } from '@/lib/coordinate';
 import { ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
+import { chiaveNome } from '@/lib/nomi';
 import { inventa } from '@/lib/simulazione';
 import { adesso, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
@@ -331,6 +332,15 @@ export async function creaUtente(f: FormData): Promise<Esito> {
   await scrivi([{ sql: 'INSERT INTO utenti (nome, hash, ruolo) VALUES (?,?,?)', args: [nome, creaHash(password), f.get('ruolo') === 'admin' ? 'admin' : 'operatore'] }, traccia(u, 'utente creato', nome)]);
   aggiorna();
 }
+export async function eliminaUtente(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  const id = numero(f, 'id'), [x] = await leggi<{ nome: string }>('SELECT nome FROM utenti WHERE id = ?', [id]);
+  if (!x) return { errore: 'Utente non trovato.' };
+  if (x.nome === 'admin') return { errore: 'L\'utente admin non si può eliminare.' };
+  if (id === u.id) return { errore: 'Non puoi eliminare il tuo stesso accesso.' };
+  await scrivi([{ sql: "DELETE FROM utenti WHERE id = ? AND nome <> 'admin'", args: [id] }, traccia(u, 'utente eliminato', x.nome)]);
+  aggiorna();
+}
 export async function modificaUtente(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const id = numero(f, 'id'), password = String(f.get('password') ?? '');
@@ -341,6 +351,7 @@ export async function modificaUtente(f: FormData): Promise<Esito> {
     if (id === u.id) await apriSessione(id, hash);
   } else {
     if (id === u.id) return { errore: 'Non puoi disattivare il tuo stesso accesso.' };
+    if ((await leggi("SELECT 1 FROM utenti WHERE id = ? AND nome = 'admin'", [id])).length) return { errore: 'L\'utente admin non si può disattivare.' };
     await scrivi([{ sql: 'UPDATE utenti SET attivo = 1 - attivo WHERE id = ?', args: [id] }, traccia(u, 'utente attivato/disattivato', id)]);
   }
   aggiorna();
@@ -348,13 +359,25 @@ export async function modificaUtente(f: FormData): Promise<Esito> {
 
 /* ---------- Operatori TAS 2 (solo admin) ---------- */
 
-export async function aggiungiOperatori(f: FormData): Promise<Esito> {
+/** Aggiunge nomi nuovi e corregge quelli gia' presenti (hanno un id). I doppioni si riconoscono anche a parole invertite. */
+export async function salvaOperatori(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
-  // La virgola separa i nomi nel turno, quindi vale come "a capo" anche qui.
-  const nomi = [...new Set(String(f.get('nomi') ?? '').split(/[\n,;]+/).map(n => n.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean))];
-  if (!nomi.length) return { errore: 'Scrivi almeno un nominativo.' };
-  if (nomi.length > 200 || nomi.some(n => n.length > 80)) return { errore: 'Elenco troppo lungo: controlla di aver messo un nominativo per riga.' };
-  await scrivi([...nomi.map(n => ({ sql: 'INSERT OR IGNORE INTO operatori_tas (nome) VALUES (?)', args: [n] })), traccia(u, 'operatori TAS 2 aggiunti', nomi.length, nomi)]);
+  const quanti = numero(f, 'quanti');
+  if (quanti < 1 || quanti > 300) return { errore: 'Da 1 a 300 nominativi per volta.' };
+  // La virgola separa i nomi nel turno, quindi non puo' stare in un nome.
+  const voci = Array.from({ length: quanti }, (_, i) => ({ id: numero(f, `id${i}`), nome: testo(f, `v${i}`)?.replace(/,/g, ' ').replace(/\s+/g, ' ').toUpperCase() ?? '' }));
+  const errata = voci.find(v => v.nome.split(' ').length < 2 || v.nome.length > 80);
+  if (errata) return { errore: `Controlla "${errata.nome}": servono cognome e nome.` };
+  const presenti = await leggi<{ id: number; nome: string }>('SELECT id, nome FROM operatori_tas'), viste = new Map(presenti.map(o => [chiaveNome(o.nome), o.id]));
+  const doppi: { sql: string; args: (string | number)[] }[] = [], istr: typeof doppi = [];
+  for (const v of voci) {
+    const gia = viste.get(chiaveNome(v.nome));
+    if (v.id && (!gia || gia === v.id)) istr.push({ sql: 'UPDATE operatori_tas SET nome = ? WHERE id = ?', args: [v.nome, v.id] });
+    else if (v.id) doppi.push({ sql: 'DELETE FROM operatori_tas WHERE id = ?', args: [v.id] });
+    else if (!gia) { istr.push({ sql: 'INSERT OR IGNORE INTO operatori_tas (nome) VALUES (?)', args: [v.nome] }); viste.set(chiaveNome(v.nome), -1); }
+  }
+  // Prima si tolgono i doppioni, altrimenti il nome corretto risulterebbe gia' occupato.
+  await scrivi([...doppi, ...istr, traccia(u, 'operatori TAS 2 aggiornati', istr.length, voci.map(v => v.nome))]);
   aggiorna();
 }
 export async function togliOperatore(f: FormData): Promise<Esito> {

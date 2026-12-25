@@ -1,4 +1,5 @@
-import { aggiungiOperatori, creaUtente, modificaUtente, togliOperatore } from '../azioni';
+import { creaUtente, eliminaUtente, modificaUtente, togliOperatore } from '../azioni';
+import NuoviOperatori from '@/componenti/NuoviOperatori';
 import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
@@ -12,7 +13,7 @@ export default async function Utenti() {
   return (<><Testata utente={io} /><main>
     <section className="scheda"><h2>Operatori TAS 2 <span className="conta">{operatori.length}</span></h2>
       <p className="nota">Sono i nomi proposti nei dati del turno. Togliere un nome da qui non lo cancella dai turni già compilati.</p>
-      <Modulo key={operatori.length} azione={aggiungiOperatori}><label>Aggiungi, uno per riga <textarea name="nomi" rows={4} placeholder={'ROSSI MARIO\nBIANCHI LUCA'} required /></label><p className="comandi"><button className="primario">Aggiungi</button></p></Modulo>
+      <NuoviOperatori operatori={operatori} />
       <ul className="elenco-operatori">{operatori.map(o => <li key={o.id}>{o.nome}<Modulo azione={togliOperatore} avviso="" className="tappa" conferma={`Togliere ${o.nome} dagli operatori TAS 2?`}><input type="hidden" name="id" value={o.id} /><button aria-label={`Elimina ${o.nome}`}>Elimina</button></Modulo></li>)}</ul></section>
     <Modulo azione={creaUtente} className="scheda" avviso="Utente creato"><h2>Nuovo utente</h2><div className="campi">
       <label>Nome utente <input name="nome" autoComplete="off" required /></label>
@@ -20,11 +21,11 @@ export default async function Utenti() {
       <label>Ruolo <select name="ruolo"><option value="operatore">Operatore TAS</option><option value="admin">Admin</option></select></label>
     </div><button className="primario">Crea utente</button></Modulo>
     <section className="scheda"><h2>Utenti</h2>{tutti.map(u => (
-      <Modulo key={u.id} azione={modificaUtente} className="partenza"><input type="hidden" name="id" value={u.id} />
-        <span><strong>{u.nome}</strong><small>{u.ruolo}{!u.attivo && ', disattivato'}</small></span>
+      <div key={u.id} className="utente-riga"><Modulo azione={modificaUtente} className="partenza"><input type="hidden" name="id" value={u.id} />
+        <span><strong>{u.nome}</strong><small>{u.ruolo}{!u.attivo && ', disattivato'}{u.nome === 'admin' && ', non eliminabile'}</small></span>
         <input name="password" type="password" autoComplete="new-password" placeholder="Nuova password" aria-label={`Nuova password di ${u.nome}`} />
         <button name="cosa" value="password">Cambia password</button>
-        {u.id !== io.id && <button name="cosa" value="attivo">{u.attivo ? 'Disattiva' : 'Riattiva'}</button>}
-      </Modulo>))}</section>
+        {u.id !== io.id && u.nome !== 'admin' && <button name="cosa" value="attivo">{u.attivo ? 'Disattiva' : 'Riattiva'}</button>}</Modulo>
+        {u.id !== io.id && u.nome !== 'admin' && <Modulo azione={eliminaUtente} avviso="" className="tappa" conferma={`Eliminare l'utente ${u.nome}? Non potrà più entrare.`}><input type="hidden" name="id" value={u.id} /><button aria-label={`Elimina utente ${u.nome}`}>Elimina</button></Modulo>}</div>))}</section>
   </main></>);
 }
