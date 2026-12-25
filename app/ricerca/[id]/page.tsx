@@ -4,12 +4,13 @@ import Aggiorna from '@/componenti/Aggiorna';
 import InAttesa from '@/componenti/InAttesa';
 import Esiti from '@/componenti/Esiti';
 import Modulo from '@/componenti/Modulo';
+import OperatoriTas from '@/componenti/OperatoriTas';
 import Riapri from '@/componenti/Riapri';
 import SceltaTurno from '@/componenti/SceltaTurno';
 import TurnoTas from '@/componenti/TurnoTas';
 import Testata from '@/componenti/Testata';
 import { eFuori } from '@/lib/squadre';
-import { chiusure, inAttesa, presenti, squadreAttive } from '@/lib/dati';
+import { chiusure, inAttesa, operatoriTas, presenti, squadreAttive } from '@/lib/dati';
 import { CANALI_VHF, TURNI_TAS, VHF_PRINCIPALI } from '@/lib/esito';
 import { contesto } from '@/lib/pagina';
 import { adesso, oreTra, perInput } from '@/lib/tempo';
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [attesa, qui, attive, c] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id)]);
+  const [attesa, qui, attive, c, operatori] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas()]);
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;
@@ -51,7 +52,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
           <optgroup label="Altri canali">{Array.from({ length: CANALI_VHF }, (_, i) => i + 1).filter(n => !VHF_PRINCIPALI.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup></select></label>
         <div title="Si può scegliere più di un turno"><span className="etichetta-campo">Turno di servizio</span><div className="scelta compatta">{TURNI_TAS.map(x => <label key={x}><input type="checkbox" name="turno_servizio" value={x} defaultChecked={(t.turno_servizio ?? '').split(', ').includes(x)} /> {x}</label>)}</div></div>
         {campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
-        <label className="largo">Operatori TAS 2 <input name="operatori_tas2" defaultValue={t.operatori_tas2 ?? ''} /></label>
+        <OperatoriTas valore={t.operatori_tas2} elenco={operatori.map(o => o.nome)} />
       </div>
       {!chiusa && <button className="primario">Salva turno</button>}
     </Modulo>

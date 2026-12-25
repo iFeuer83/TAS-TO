@@ -1,13 +1,19 @@
-import { creaUtente, modificaUtente } from '../azioni';
+import { aggiungiOperatori, creaUtente, modificaUtente, togliOperatore } from '../azioni';
 import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
+import { operatoriTas } from '@/lib/dati';
 import { leggi } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export default async function Utenti() {
   const io = await richiediUtente(true);
   const tutti = await leggi<{ id: number; nome: string; ruolo: string; attivo: number }>('SELECT id, nome, ruolo, attivo FROM utenti ORDER BY nome');
+  const operatori = await operatoriTas();
   return (<><Testata utente={io} /><main>
+    <section className="scheda"><h2>Operatori TAS 2 <span className="conta">{operatori.length}</span></h2>
+      <p className="nota">Sono i nomi proposti nei dati del turno. Togliere un nome da qui non lo cancella dai turni già compilati.</p>
+      <Modulo key={operatori.length} azione={aggiungiOperatori}><label>Aggiungi, uno per riga <textarea name="nomi" rows={4} placeholder={'ROSSI MARIO\nBIANCHI LUCA'} required /></label><p className="comandi"><button className="primario">Aggiungi</button></p></Modulo>
+      <ul className="elenco-operatori">{operatori.map(o => <li key={o.id}>{o.nome}<Modulo azione={togliOperatore} avviso="" className="tappa" conferma={`Togliere ${o.nome} dagli operatori TAS 2?`}><input type="hidden" name="id" value={o.id} /><button aria-label={`Elimina ${o.nome}`}>Elimina</button></Modulo></li>)}</ul></section>
     <Modulo azione={creaUtente} className="scheda" avviso="Utente creato"><h2>Nuovo utente</h2><div className="campi">
       <label>Nome utente <input name="nome" autoComplete="off" required /></label>
       <label>Password <input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>

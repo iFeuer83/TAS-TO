@@ -346,6 +346,25 @@ export async function modificaUtente(f: FormData): Promise<Esito> {
   aggiorna();
 }
 
+/* ---------- Operatori TAS 2 (solo admin) ---------- */
+
+export async function aggiungiOperatori(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  // La virgola separa i nomi nel turno, quindi vale come "a capo" anche qui.
+  const nomi = [...new Set(String(f.get('nomi') ?? '').split(/[\n,;]+/).map(n => n.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean))];
+  if (!nomi.length) return { errore: 'Scrivi almeno un nominativo.' };
+  if (nomi.length > 200 || nomi.some(n => n.length > 80)) return { errore: 'Elenco troppo lungo: controlla di aver messo un nominativo per riga.' };
+  await scrivi([...nomi.map(n => ({ sql: 'INSERT OR IGNORE INTO operatori_tas (nome) VALUES (?)', args: [n] })), traccia(u, 'operatori TAS 2 aggiunti', nomi.length, nomi)]);
+  aggiorna();
+}
+export async function togliOperatore(f: FormData): Promise<Esito> {
+  const u = await richiediUtente(true);
+  const id = numero(f, 'id'), [o] = await leggi<{ nome: string }>('SELECT nome FROM operatori_tas WHERE id = ?', [id]);
+  if (!o) return { errore: 'Operatore non trovato.' };
+  await scrivi([{ sql: 'DELETE FROM operatori_tas WHERE id = ?', args: [id] }, traccia(u, 'operatore TAS 2 tolto', o.nome)]);
+  aggiorna();
+}
+
 /* ---------- Squadre ---------- */
 
 /** Nome della squadra non rientrata di cui fa parte la persona, se c'e'. */

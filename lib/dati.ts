@@ -110,3 +110,5 @@ export const cronologico = (ricercaId: number) => leggi<Evento>('SELECT id, quan
 
 export type ChiusuraStorica = Omit<Chiusura, 'ritrovata_squadra'> & { id: number; chiusa_il: string; chiusa_da: string | null; riaperta_il: string | null; riaperta_da: string | null; motivo_riapertura: string | null };
 export const chiusure = (ricercaId: number) => leggi<ChiusuraStorica>('SELECT * FROM chiusure WHERE ricerca_id = ? ORDER BY id DESC', [ricercaId]);
+
+export const operatoriTas = () => leggi<{ id: number; nome: string }>('SELECT id, nome FROM operatori_tas ORDER BY nome');
