@@ -102,11 +102,14 @@ dialog .comandi,.ricerche dialog .comandi { justify-content:flex-start; margin-t
 @media print { .capo-cronologico { text-align:center; } .capo-cronologico > div { flex:1; } .capo-cronologico h1 { text-transform:uppercase; } .capo-cronologico .localita { border:1px solid #000; padding:4px; } .cronologico th { background:#bbb !important; color:#000; text-transform:uppercase; print-color-adjust:exact; } .cronologico th small { text-transform:none; } .cronologico th,.cronologico td { border:1px solid #000; } .cronologico td { height:46px; } }
 .india { display:grid; gap:6px; } .india label { display:flex; align-items:center; gap:10px; margin:0; padding:8px 12px; border:1px solid var(--linea); border-radius:6px; cursor:pointer; } .india label:has(:checked) { border:2px solid var(--ink); padding:7px 11px; } .india input { flex:none; width:18px; height:18px; } .india .codice { flex:none; white-space:nowrap; min-width:74px; } .india span small { display:block; }
 .mission { display:flex; gap:6px; } .mission select { flex:2; } .mission input { flex:1; min-width:70px; }
-.attende-uscita { --richiamo:#f0b000; } .attende-inizio { --richiamo:#1668c4; } .attende-rientro { --richiamo:#1f8a4c; } .attende-esito { --richiamo:#7a3fb0; }
+.attende-uscita,.attende-rientro { --richiamo:#c01825; } .attende-inizio { --richiamo:#1668c4; } .attende-esito { --richiamo:#f08300; }
+.squadra.battuta { border:3px solid #1f8a4c; border-top-width:8px; } .squadra.battuta.oltre { border-color:var(--arancio); }
+.stato.in-battuta { background:#1f8a4c; color:#fff; } .stato.in-rientro { background:#c01825; color:#fff; }
 .squadra.attende { border:3px solid var(--richiamo); border-top-width:8px; animation:richiamo 1.2s ease-in-out infinite; }
-.richiamo { margin:0 0 10px; padding:8px 12px; border-radius:6px; font-weight:700; background:var(--richiamo); color:#fff; } .attende-uscita .richiamo { color:#1c2126; }
-button.primario.lampeggia { background:var(--richiamo); border-color:var(--richiamo); animation:richiamo 1.2s ease-in-out infinite; } button.primario.lampeggia.attende-uscita { color:#1c2126; }
+.richiamo { margin:0 0 10px; padding:8px 12px; border-radius:6px; font-weight:700; background:var(--richiamo); color:#fff; } .attende-esito .richiamo { color:#1c2126; }
+button.primario.lampeggia { background:var(--richiamo); border-color:var(--richiamo); animation:richiamo 1.2s ease-in-out infinite; } button.primario.lampeggia.attende-esito { color:#1c2126; }
 @keyframes richiamo { 0%,100% { box-shadow:0 0 0 0 transparent; } 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--richiamo) 45%, transparent); } }
 .titolo-rientrate { margin:24px 0 0; color:var(--muto); font-size:1.15rem; border-top:2px solid var(--linea); padding-top:14px; }
 @media (prefers-reduced-motion:reduce) { .squadra.attende,button.primario.lampeggia { animation:none; } }
 @media print { .squadra.attende { animation:none; } }
+.squadra.battuta .tappa button.primario { background:#1f8a4c; border-color:#1f8a4c; }

@@ -26,7 +26,8 @@ export function Stato({ s, adesso }: { s: Squadra; adesso: string }) {
   if (s.rientro) return <span className="stato rientrata">Rientrata</span>;
   if (!s.uscita) return <span className="stato">Pronta</span>;
   const testo = s.termine_battuta ? 'In rientro, battuta di' : s.inizio_battuta ? 'In battuta da' : 'Uscita da';
-  return <span className={`stato ${oltreLimite(s, adesso) ? 'oltre pulsa' : 'fuori'}`}>{testo} {durata(oreBattuta(s, adesso))}</span>;
+  const colore = s.termine_battuta ? 'in-rientro' : oltreLimite(s, adesso) ? 'oltre pulsa' : s.inizio_battuta ? 'in-battuta' : 'fuori';
+  return <span className={`stato ${colore}`}>{testo} {durata(oreBattuta(s, adesso))}</span>;
 }
 
 /** Passaggi delle altre squadre sulla stessa mission. */
@@ -44,7 +45,7 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
   const scheda = (s: Squadra) => {
     const a = bloccato ? null : attesa(s);
     return (
-      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''} ${a ? `attende attende-${a.classe}` : ''}`}>
+      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''} ${s.inizio_battuta && !s.termine_battuta && !s.rientro ? 'battuta' : ''} ${a ? `attende attende-${a.classe}` : ''}`}>
         <header><Icona di={s.tipo} lato={52} /><h2>{nomeSquadra(s)} <small>{s.missione && <Icona di={s.missione[0]} lato={18} />} {s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
         {a && <p className="richiamo solo-schermo">{a.testo}</p>}
         {altri(missioni.find(m => m.id === s.missione_id), s).length > 0 && <p className="nota">{s.missione} assegnata anche a: {altri(missioni.find(m => m.id === s.missione_id), s).map(racconta).join(', ')}</p>}
