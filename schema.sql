@@ -36,3 +36,4 @@ CREATE TABLE IF NOT EXISTS operatori_tas (id INTEGER PRIMARY KEY, nome TEXT NOT 
 ALTER TABLE cronologico ADD COLUMN origine TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cronologico_origine ON cronologico (ricerca_id, origine);
 CREATE TABLE IF NOT EXISTS telefoni_pca (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE, numero TEXT NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_missione_numero ON missioni (ricerca_id, numero);

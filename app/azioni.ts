@@ -436,6 +436,7 @@ async function inSquadra(presenza: string, soloFuori = true) {
 const fuoriCon = (nome: string, s: string) => `${nome} risulta ancora fuori con la squadra ${s}: registra prima il rientro della squadra.`;
 
 const SENZA_GPS = 'La squadra deve avere almeno un GPS, nostro o proprio: assegnalo da Modifica.';
+const senzaSquadre = (rid: number) => ({ sql: 'DELETE FROM missioni WHERE ricerca_id = ? AND NOT EXISTS (SELECT 1 FROM squadre s WHERE s.missione_id = missioni.id)', args: [rid] });
 const haGps = (s: { componenti: { gps: string | null }[] }) => s.componenti.some(c => c.gps);
 
 export async function salvaSquadra(f: FormData): Promise<Esito> {
@@ -451,6 +452,11 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (lettera && !/^[1-9]\d{0,3}$/.test(cifre)) return { errore: 'Scrivi il numero della mission (da 1 in su).' };
   if (!lettera && cifre) return { errore: 'Hai scritto il numero della mission: scegli anche Zona, Linea o Punto.' };
   const scelta = lettera ? lettera + cifre : '';
+  if (lettera) {
+    // Il numero e' unico qualunque sia la lettera: la stessa mission si puo' ridare, un'altra con quel numero no.
+    const [altra] = await leggi<{ nome: string }>('SELECT m.tipo || m.numero nome FROM missioni m WHERE m.ricerca_id = ? AND m.numero = ? AND m.tipo <> ? AND EXISTS (SELECT 1 FROM squadre s WHERE s.missione_id = m.id AND s.id <> ?)', [rid, Number(cifre), lettera, id]);
+    if (altra) return { errore: `Il numero ${cifre} è già usato da ${altra.nome}: scegline un altro.` };
+  }
   const lista = JSON.parse(String(f.get('componenti') ?? '[]')) as { id: string; gps?: string; radio?: string }[];
   if (!lista.length || lista.length > MAX_COMPONENTI) return { errore: `Una squadra ha da 1 a ${MAX_COMPONENTI} componenti.` };
   const [gemella] = await leggi("SELECT 1 FROM squadre WHERE ricerca_id = ? AND tipo = ? AND numero = ? AND id <> ?", [rid, tipo, num, id]);
@@ -482,6 +488,8 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   const rif = id ? { sql: '?', args: [id] } : { sql: '(SELECT MAX(id) FROM squadre WHERE ricerca_id = ?)', args: [rid] };
   const rifM = lettera ? { sql: '(SELECT id FROM missioni WHERE ricerca_id = ? AND tipo = ? AND numero = ?)', args: [rid, lettera, Number(cifre)] } : { sql: '?', args: [null] };
   await scrivi([
+    ...(id ? [{ sql: 'UPDATE squadre SET missione_id = NULL WHERE id = ? AND ricerca_id = ?', args: [id, rid] }] : []),
+    senzaSquadre(rid),
     ...(lettera ? [{ sql: 'INSERT OR IGNORE INTO missioni (ricerca_id, tipo, numero) VALUES (?, ?, ?)', args: [rid, lettera, Number(cifre)] }] : []),
     id ? { sql: `UPDATE squadre SET tipo = ?, numero = ?, missione_id = ${rifM.sql} WHERE id = ? AND ricerca_id = ?`, args: [tipo, num, ...rifM.args, id, rid] }
       : { sql: `INSERT INTO squadre (ricerca_id, turno_id, progressivo, tipo, numero, missione_id)
@@ -499,7 +507,7 @@ export async function eliminaSquadra(f: FormData): Promise<Esito> {
   if (!await aperta(rid)) return { errore: CHIUSA };
   const s = await squadra(id, rid);
   if (!s || s.uscita) return { errore: 'Si può eliminare solo una squadra mai uscita.' };
-  await scrivi([{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }, { sql: 'DELETE FROM squadre WHERE id = ?', args: [id] }, traccia(u, 'squadra eliminata', id, s)]);
+  await scrivi([{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }, { sql: 'DELETE FROM squadre WHERE id = ?', args: [id] }, senzaSquadre(rid), traccia(u, 'squadra eliminata', id, s)]);
   aggiorna();
 }
 

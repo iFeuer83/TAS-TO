@@ -75,6 +75,8 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
   const passati = altri(missioni.find(m => m.nome === sigla), s);
   // Le mission gia' date in questa ricerca, per averle sott'occhio mentre si sceglie.
   const usate = missioni.filter(m => altri(m, s).length > 0);
+  // Stesso numero con un'altra lettera: non si puo'.
+  const occupato = sigla ? usate.find(m => m.nome !== sigla && Number(m.nome.slice(1)) === Number(cifre))?.nome : undefined;
   const avviso = passati.length > 0 && sigla !== s?.missione ? `${sigla} è già stata assegnata a: ${passati.map(racconta).join(', ')}. Assegnarla comunque?` : undefined;
   const cambia = (i: number, v: Partial<Riga>) => setRighe(righe.map((r, k) => (k === i ? { ...r, ...v } : r)));
   const scelti = new Set(righe.map(r => r.id));
@@ -94,6 +96,7 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
           <input name="mission_numero" type="number" min={1} max={9999} aria-label="Numero della mission" placeholder="N." disabled={!lettera} required={!!lettera} value={cifre} onChange={e => setCifre(e.target.value)} /></span></label>
       </div>
       {usate.length > 0 && <p className="nota">Già assegnate: {usate.map(m => `${m.nome} (${altri(m, s).map(p => p.squadra).join(', ')})`).join(' · ')}</p>}
+      {occupato && <p className="avviso">Il numero {Number(cifre)} è già usato da {occupato}: scegline un altro.</p>}
       {passati.length > 0 && <p className="avviso">Attenzione: {sigla} è già stata assegnata a: {passati.map(racconta).join(', ')}. Puoi confermare lo stesso.</p>}
       <h3>Componenti ({righe.length} di {MAX_COMPONENTI})</h3>
       {!righe.length && <p className="nota">Il primo che scegli è il team leader. Serve almeno un GPS per squadra.</p>}
@@ -107,7 +110,7 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
         <input type="search" placeholder="Cerca tra i disponibili" aria-label="Cerca tra i disponibili" value={cerca} onChange={e => setCerca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
         <div className="disponibili">{proposte.map(p => <button type="button" key={p.id} onClick={() => { setRighe([...righe, { id: p.id, nome: p.nominativo, gps: '', radio: '' }]); setCerca(''); }}>{p.nominativo}<small>{[p.ente, p.specializzazione].filter(Boolean).join(', ')}</small></button>)}
           {!proposte.length && <p className="nota">Nessun soccorritore disponibile.</p>}</div></>}
-      <button className="primario">Salva squadra</button> <button type="button" onClick={chiudi}>Annulla</button>
+      <button className="primario" disabled={!!occupato}>Salva squadra</button> <button type="button" onClick={chiudi}>Annulla</button>
     </Modulo>
     {s && !s.uscita && <Modulo azione={eliminaSquadra} fatto={chiudi} conferma={`Eliminare la squadra ${nomeSquadra(s)}? I componenti tornano disponibili.`}>
       <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={s.id} /><button className="testo">Elimina squadra</button></Modulo>}
