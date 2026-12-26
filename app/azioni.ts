@@ -469,6 +469,7 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (!id && !(await turni(rid)).some(t => t.id === tid)) return { errore: 'Turno non trovato.' };
   // La mission la compone l'operatore: lettera e numero liberi, anche non consecutivi.
   const lettera = testo(f, 'mission_tipo'), cifre = (testo(f, 'mission_numero') ?? '').trim();
+  if (!lettera) return { errore: 'La mission è obbligatoria: scegli Zona, Linea o Punto e scrivi il numero.' };
   if (lettera && !MISSIONI.some(([k]) => k === lettera)) return { errore: 'Scegli Zona, Linea o Punto.' };
   if (lettera && !/^[1-9]\d{0,3}$/.test(cifre)) return { errore: 'Scrivi il numero della mission (da 1 in su).' };
   if (!lettera && cifre) return { errore: 'Hai scritto il numero della mission: scegli anche Zona, Linea o Punto.' };
