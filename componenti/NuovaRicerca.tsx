@@ -22,7 +22,7 @@ export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche:
   return (
     <Modulo azione={creaRicerca} className="scheda">
       <h2>Nuova ricerca</h2>
-      {simulazione && <div className="scelta"><label><input type="radio" name="tipo" value="prova" required /> È la simulazione in corso</label><label><input type="radio" name="tipo" value="vera" required /> È una ricerca vera</label></div>}
+      {simulazione && <div className="scelta tipo-ricerca"><label className="vera"><input type="radio" name="tipo" value="vera" required /><span>Apri ricerca vera<small>Intervento reale</small></span></label><label className="finta"><input type="radio" name="tipo" value="prova" required /><span>Simula una ricerca<small>Prova con soccorritori inventati</small></span></label></div>}
       <div className="campi">
         <label className="largo">Comune
           <input name="comune" list="comuni" value={comune} onChange={e => setComune(e.target.value)} autoComplete="off" required placeholder="Scrivi le prime lettere e scegli" />
@@ -42,7 +42,7 @@ export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche:
           ))}
         </div>
       )}
-      <button className="primario">{uguali.length ? 'No, crea una nuova ricerca' : 'Crea ricerca'}</button>
+      <button className="primario crea"><span className="solo-vera">{uguali.length ? 'No, crea una nuova ricerca' : 'Crea ricerca'}</span><span className="solo-finta">Crea ricerca simulata</span></button>
     </Modulo>
   );
 }
