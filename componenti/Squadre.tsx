@@ -9,11 +9,18 @@ import Modulo from './Modulo';
 
 type Base = { ricercaId: number; giorno: string; adesso: string; bloccato: boolean };
 
+/** Passaggio che rischia di essere dimenticato: la scheda lampeggia finche' non viene segnato. */
+export function attesa(s: Squadra) {
+  if (s.rientro) return s.esito ? null : ({ classe: 'esito', testo: 'Manca l\'esito: aprilo da Orari ed esito.' } as const);
+  if (!s.uscita) return { classe: 'uscita', testo: 'Ancora all\'UCL: segna l\'uscita dal PCA.' } as const;
+  if (s.termine_battuta) return { classe: 'rientro', testo: 'Battuta terminata: segna il rientro al PCA.' } as const;
+  return s.inizio_battuta ? null : ({ classe: 'inizio', testo: 'Uscita: segna l\'inizio battuta.' } as const);
+}
 export function Tappa({ s, ricercaId }: { s: Squadra; ricercaId: number }) {
   const p = prossima(s);
   if (!p) return null;
   return <Modulo azione={segnaTappa} avviso="" className="tappa"><input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={s.id} />
-    <button className="primario" name="tappa" value={p[0]}>{p[1]} ora</button></Modulo>;
+    <button className={`primario ${attesa(s) ? `lampeggia attende-${attesa(s)!.classe}` : ''}`} name="tappa" value={p[0]}>{p[1]} ora</button></Modulo>;
 }
 export function Stato({ s, adesso }: { s: Squadra; adesso: string }) {
   if (s.rientro) return <span className="stato rientrata">Rientrata</span>;
@@ -31,12 +38,15 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
   const chiudi = () => setAperta(null);
-  return (<>
-    {!bloccato && <p className="solo-schermo"><button className="primario" onClick={() => setAperta({ cosa: 'dati' })}>Nuova squadra</button> <span className="nota">{liberi.length} soccorritori disponibili</span></p>}
-    {!squadre.length && <p className="scheda vuoto">Nessuna squadra in questo turno.</p>}
-    <div className="squadre">{squadre.map(s => (
-      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''}`}>
+  // In alto le squadre ancora in gioco, dalla piu' recente; in basso le rientrate, dall'ultima rientrata.
+  const attive = squadre.filter(s => !s.rientro).sort((a, b) => b.progressivo - a.progressivo);
+  const rientrate = squadre.filter(s => s.rientro).sort((a, b) => b.rientro!.localeCompare(a.rientro!) || b.progressivo - a.progressivo);
+  const scheda = (s: Squadra) => {
+    const a = bloccato ? null : attesa(s);
+    return (
+      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''} ${a ? `attende attende-${a.classe}` : ''}`}>
         <header><Icona di={s.tipo} lato={52} /><h2>{nomeSquadra(s)} <small>{s.missione && <Icona di={s.missione[0]} lato={18} />} {s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
+        {a && <p className="richiamo solo-schermo">{a.testo}</p>}
         {altri(missioni.find(m => m.id === s.missione_id), s).length > 0 && <p className="nota">{s.missione} assegnata anche a: {altri(missioni.find(m => m.id === s.missione_id), s).map(racconta).join(', ')}</p>}
         <ol>{s.componenti.map((c, i) => <li key={c.presenza_id}><strong>{c.nominativo}</strong>{i === 0 && <em> team leader</em>}<small>{[c.ente, c.specializzazione, c.gps && `GPS ${nomeGps(c.gps)}`, c.radio && `radio ${c.radio}`].filter(Boolean).join(', ')}</small></li>)}</ol>
         {!s.rientro && !s.componenti.some(c => c.gps) && <p className="avviso">Manca il GPS: senza, la squadra non può uscire.</p>}
@@ -48,7 +58,13 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
             <button onClick={() => setAperta({ s, cosa: 'dati' })}>Modifica</button></>}
           <a className="bottone" href={`/ricerca/${ricercaId}/squadre/${s.id}`}>Modulo da stampare</a>
         </div>
-      </section>))}</div>
+      </section>);
+  };
+  return (<>
+    {!bloccato && <p className="solo-schermo"><button className="primario" onClick={() => setAperta({ cosa: 'dati' })}>Nuova squadra</button> <span className="nota">{liberi.length} soccorritori disponibili</span></p>}
+    {!squadre.length && <p className="scheda vuoto">Nessuna squadra in questo turno.</p>}
+    {attive.length > 0 && <div className="squadre">{attive.map(scheda)}</div>}
+    {rientrate.length > 0 && <><h2 className="titolo-rientrate">Rientrate ({rientrate.length})</h2><div className="squadre">{rientrate.map(scheda)}</div></>}
     <dialog ref={finestra} onClose={chiudi} aria-label="Squadra">
       {aperta?.cosa === 'dati' && <Dati key={aperta.s?.id ?? 'nuova'} s={aperta.s} missioni={missioni} liberi={liberi} numeri={numeri} ricercaId={ricercaId} turnoId={turnoId} chiudi={chiudi} />}
       {aperta?.cosa === 'orari' && aperta.s && <Modulo azione={salvaOrari} fatto={chiudi}>
