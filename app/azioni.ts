@@ -10,7 +10,7 @@ import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { chiaveNome } from '@/lib/nomi';
-import { inventa } from '@/lib/simulazione';
+import { faiArrivare, inventa } from '@/lib/simulazione';
 import { adesso, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
@@ -81,18 +81,35 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   if (!comune || !comuni.includes(comune)) return { errore: 'Scegli il comune dall\'elenco.' };
   if (!inizio) return { errore: 'Indica data e ora di inizio del turno.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
-  // Con una simulazione in corso va detto se la ricerca e' di prova: un intervento vero puo' capitare in ogni momento.
-  const s = await simulazione(), scelta = f.get('tipo');
-  if (s && !s.ricerca_id && scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è la simulazione o una ricerca vera.' };
-  const prova = s && !s.ricerca_id && scelta === 'prova' ? s.id : 0;
+  // Va sempre detto se e' una prova: un intervento vero puo' capitare in ogni momento.
+  const scelta = f.get('tipo');
+  if (scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è una ricerca vera o una simulazione.' };
+  const prima: { sql: string; args: (string | number | null)[] }[] = [];
+  let prova: number | null = 0;
+  if (scelta === 'prova') {
+    let s = await simulazione();
+    if (s?.ricerca_id) {
+      if ((await ricerca(s.ricerca_id))?.stato === 'aperta') return { errore: 'C\'è già una ricerca simulata aperta: continua quella.' };
+      // La prova precedente e' chiusa: lascia il posto alla nuova.
+      prima.push(...cancella(s.id));
+      s = undefined;
+    }
+    prova = s?.id ?? null;
+    const nuova = '(SELECT MAX(id) FROM simulazioni)';
+    if (!s) prima.push({ sql: 'INSERT INTO simulazioni (creata_il) VALUES (?)', args: [adesso()] });
+    // Se l'admin ha gia' fatto partire gli arrivi si usano quelli, altrimenti 20 in 5 minuti.
+    if (!s || (!s.arrivati && !s.in_arrivo)) prima.push(...arrivi(prova, nuova, 20, 5));
+  }
   const r = await scrivi([
-    { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,?)', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, testo(f, 'localita'), prova] },
+    ...prima,
+    { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,COALESCE(?, (SELECT MAX(id) FROM simulazioni)))', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, testo(f, 'localita'), prova] },
     { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas) VALUES (last_insert_rowid(), ?, ?)', args: [inizio, testo(f, 'turno_tas')] },
     evento(u, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${testo(f, 'localita') ? `${testo(f, 'localita')}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(u, 'ricerca creata', comune)
   ]);
+  if (scelta === 'prova') await faiArrivare();
   aggiorna();
-  redirect(`/ricerca/${Number(r[0].lastInsertRowid)}`);
+  redirect(`/ricerca/${Number(r[prima.length].lastInsertRowid)}`);
 }
 
 async function relazione(f: FormData, id: number): Promise<{ errore: string } | { rel: string | null; anno: number | null }> {
@@ -604,15 +621,30 @@ export async function annullaEvento(f: FormData): Promise<Esito> {
 
 /* ---------- Simulazione (solo admin) ---------- */
 
+/** Arrivi inventati; senza id si aggiungono alla simulazione appena creata. */
+const arrivi = (id: number | null, nuova: string, quanti: number, minuti: number) => inventa(quanti, minuti).map(p => ({
+  sql: `INSERT INTO arrivi_prova (simulazione_id, quando, nominativo, grado, ente, specializzazione, provenienza, cellulare, motivi) VALUES (COALESCE(?, ${nuova}),?,?,?,?,?,?,?,?)`,
+  args: [id, p.quando, p.nominativo, p.grado, p.ente, p.spec, p.luogo, p.cellulare, p.motivi] }));
+/** Toglie una simulazione. Si toccano solo le ricerche nate da lei. */
+function cancella(id: number) {
+  const sue = 'IN (SELECT id FROM ricerche WHERE prova = ?)';
+  return [
+    ...svuota(sue, id),
+    { sql: 'DELETE FROM presenze WHERE simulazione_id = ?', args: [id] }, { sql: 'DELETE FROM arrivi_prova WHERE simulazione_id = ?', args: [id] },
+    { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
+    { sql: 'DELETE FROM simulazioni WHERE id = ?', args: [id] }
+  ];
+}
+
 export async function creaSimulazione(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const quanti = numero(f, 'quanti'), minuti = Number(f.get('minuti'));
-  if (!Number.isInteger(quanti) || quanti < 1 || quanti > 100 || ![0, 10, 30, 60, 120].includes(minuti)) return { errore: 'Scegli da 1 a 100 soccorritori e un tempo dall\'elenco.' };
+  if (!Number.isInteger(quanti) || quanti < 1 || quanti > 100 || ![0, 5, 10, 30, 60, 120].includes(minuti)) return { errore: 'Scegli da 1 a 100 soccorritori e un tempo dall\'elenco.' };
   if (await simulazione()) return { errore: 'C\'è già una simulazione in corso: eliminala prima di avviarne un\'altra.' };
   const nuova = '(SELECT MAX(id) FROM simulazioni)';
   await scrivi([
     { sql: 'INSERT INTO simulazioni (creata_il) VALUES (?)', args: [adesso()] },
-    ...inventa(quanti, minuti).map(p => ({ sql: `INSERT INTO arrivi_prova (simulazione_id, quando, nominativo, grado, ente, specializzazione, provenienza, cellulare, motivi) VALUES (${nuova},?,?,?,?,?,?,?,?)`, args: [p.quando, p.nominativo, p.grado, p.ente, p.spec, p.luogo, p.cellulare, p.motivi] })),
+    ...arrivi(null, nuova, quanti, minuti),
     traccia(u, 'simulazione creata', quanti)
   ]);
   aggiorna();
@@ -622,14 +654,7 @@ export async function eliminaSimulazione(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const id = numero(f, 'id');
   if (!id || !(await leggi('SELECT 1 FROM simulazioni WHERE id = ?', [id])).length) return { errore: 'Simulazione non trovata.' };
-  // Si toccano solo le ricerche nate da questa simulazione.
-  const sue = 'IN (SELECT id FROM ricerche WHERE prova = ?)';
-  await scrivi([
-    ...svuota(sue, id),
-    { sql: 'DELETE FROM presenze WHERE simulazione_id = ?', args: [id] }, { sql: 'DELETE FROM arrivi_prova WHERE simulazione_id = ?', args: [id] },
-    { sql: 'DELETE FROM ricerche WHERE prova = ?', args: [id] },
-    { sql: 'DELETE FROM simulazioni WHERE id = ?', args: [id] }, traccia(u, 'simulazione eliminata', id)
-  ]);
+  await scrivi([...cancella(id), traccia(u, 'simulazione eliminata', id)]);
   aggiorna();
   redirect('/');
 }

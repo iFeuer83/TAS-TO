@@ -10,6 +10,6 @@ export default function NuovaSimulazione({ s }: { s?: Simulazione }) {
       <p>Fa arrivare soccorritori inventati un po&apos; alla volta, come dal QR. La ricerca la apre poi l&apos;operatore, scegliendo la località. I dati veri non vengono toccati.</p>
       <div className="campi">
         <label>Quanti soccorritori <input name="quanti" type="number" min={1} max={100} defaultValue={20} required /></label>
-        <label>Arrivano <select name="minuti" defaultValue="60"><option value="0">tutti subito</option><option value="10">in 10 minuti</option><option value="30">in mezz&apos;ora</option><option value="60">in un&apos;ora</option><option value="120">in due ore</option></select></label>
+        <label>Arrivano <select name="minuti" defaultValue="5"><option value="0">tutti subito</option><option value="5">in 5 minuti</option><option value="10">in 10 minuti</option><option value="30">in mezz&apos;ora</option><option value="60">in un&apos;ora</option><option value="120">in due ore</option></select></label>
       </div><button className="primario">Fai arrivare i soccorritori</button></Modulo></details>;
 }

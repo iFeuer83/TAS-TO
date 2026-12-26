@@ -33,10 +33,10 @@ export default async function Home() {
     </li>);
   return (<><Testata utente={utente} /><Aggiorna /><Scena /><main>
     {attesa.length > 0 && <p className="avviso"><strong>{attesa.length} registrazioni in attesa.</strong> Per assegnarle serve una ricerca attiva: creane una nuova o apri quella in corso.{admin && !aperte.some(x => !x.prova) && <> Se sono vecchie, puoi <Link href="/utenti#pulizia">cancellarle</Link>.</>}</p>}
-    {finte.length > 0 && <p className="avviso prova-attesa"><strong>SIMULAZIONE: {finte.length} registrazioni in attesa.</strong> {sim!.ricerca_id ? 'Assegnale dalla ricerca di prova.' : 'Apri la ricerca come faresti in un intervento vero, scegliendo comune e località.'}</p>}
+    {finte.length > 0 && <p className="avviso prova-attesa"><strong>SIMULAZIONE: {finte.length} registrazioni in attesa.</strong> {sim!.ricerca_id ? 'Assegnale dalla ricerca di prova.' : 'Scegli "Simula una ricerca", poi comune e località.'}</p>}
     {aperte.length ? <section className="scheda"><h2>{aperte.length === 1 ? 'Ricerca attiva' : 'Ricerche attive'}</h2><ul className="ricerche">{aperte.map(riga)}</ul></section>
       : <section className="scheda neutra"><Icona di="ucl" lato={84} /><div><h1>Nessuna ricerca attiva</h1><p>Creane una nuova{chiuse.length > 0 && (admin ? ', oppure scegli una ricerca chiusa da consultare' : ', oppure riapri quella appena chiusa')}.</p></div></section>}
-    <NuovaRicerca ricerche={note} ora={perInput(adesso())} simulazione={!!sim && !sim.ricerca_id} />
+    <NuovaRicerca ricerche={note} ora={perInput(adesso())} provaAperta={aperte.find(x => x.prova)?.id} />
     {admin && <NuovaSimulazione s={sim} />}
     {chiuse.length > 0 && <section className="scheda"><h2>{admin ? 'Ricerche chiuse' : 'Chiuse di recente'} <span className="conta">{chiuse.length}</span></h2>{!admin && <p className="nota">Puoi riaprire una ricerca entro {ORE_RIAPERTURA} ore dalla chiusura. Dopo, serve un admin.</p>}<ul className="ricerche">{chiuse.map(riga)}</ul></section>}
   </main></>);

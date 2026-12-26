@@ -9,7 +9,7 @@ const PIEMONTE = /\((TO|VC|NO|CN|AT|AL|BI|VB)\)$/;
 const semplice = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export type Nota = { id: number; comune: string; stato: string; apribile: boolean; riapribile: boolean; dettagli: string };
-export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche: Nota[]; simulazione: boolean; ora: string }) {
+export default function NuovaRicerca({ ricerche, ora, provaAperta }: { ricerche: Nota[]; provaAperta?: number; ora: string }) {
   const [comuni, setComuni] = useState<string[]>([]);
   const [fuori, setFuori] = useState(false);
   const [comune, setComune] = useState('');
@@ -22,7 +22,8 @@ export default function NuovaRicerca({ ricerche, ora, simulazione }: { ricerche:
   return (
     <Modulo azione={creaRicerca} className="scheda">
       <h2>Nuova ricerca</h2>
-      {simulazione && <div className="scelta tipo-ricerca"><label className="vera"><input type="radio" name="tipo" value="vera" required /><span>Apri ricerca vera<small>Intervento reale</small></span></label><label className="finta"><input type="radio" name="tipo" value="prova" required /><span>Simula una ricerca<small>Prova con soccorritori inventati</small></span></label></div>}
+      <div className="scelta tipo-ricerca"><label className="vera"><input type="radio" name="tipo" value="vera" required /><span>Apri ricerca vera<small>Intervento reale</small></span></label><label className="finta"><input type="radio" name="tipo" value="prova" required disabled={!!provaAperta} /><span>Simula una ricerca<small>20 soccorritori inventati in 5 minuti</small></span></label></div>
+      {provaAperta && <p className="nota">C&apos;è già una ricerca simulata aperta: <Link href={`/ricerca/${provaAperta}`}>continua quella</Link>.</p>}
       <div className="campi">
         <label className="largo">Comune
           <input name="comune" list="comuni" value={comune} onChange={e => setComune(e.target.value)} autoComplete="off" required placeholder="Scrivi le prime lettere e scegli" />
