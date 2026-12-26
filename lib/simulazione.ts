@@ -12,8 +12,9 @@ const PROFILI: [string, string, number][] = [
   ['Vigili del Fuoco', 'SAF', 2], ['Vigili del Fuoco', 'SAPR', 1], ['Vigili del Fuoco', 'Cinofili VVF', 1], ['Vigili del Fuoco', 'TAS 1', 1], ['Vigili del Fuoco', 'Sommozzatori VVF', 1], ['Vigili del Fuoco', 'Fluviali VVF', 1]];
 const caso = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-export function inventa(quanti: number, minuti: number) {
-  const urna = PROFILI.flatMap(p => Array<typeof p>(p[2]).fill(p)), usati = new Set<string>();
+/** "gia" sono i nomi della simulazione in corso: i nuovi non li ripetono, e la numerazione dei cellulari prosegue. */
+export function inventa(quanti: number, minuti: number, gia: string[] = []) {
+  const urna = PROFILI.flatMap(p => Array<typeof p>(p[2]).fill(p)), usati = new Set<string>(gia.map(x => x.replace(/ TEST$/, '')));
   // Il primo arriva subito; gli altri a caso nell'arco scelto.
   const attese = Array.from({ length: quanti }, (_, i) => (i ? Math.random() * minuti : 0)).sort((a, b) => a - b);
   return attese.map((m, i) => {
@@ -26,7 +27,7 @@ export function inventa(quanti: number, minuti: number) {
     return {
       // "TEST" impedisce di confonderli, o abbinarli, con persone vere.
       quando: adesso(m), nominativo: `${errore === 1 ? nome.split(' ')[0] : nome} TEST`, grado: vvf ? caso(GRADI) : null, ente: errore === 3 ? null : ente, spec, luogo: caso(LUOGHI),
-      cellulare: errore === 2 ? null : `3000000${String(i + 1).padStart(3, '0')}`,
+      cellulare: errore === 2 ? null : `3000000${String(gia.length + i + 1).padStart(3, '0')}`,
       motivi: [null, 'nominativo incompleto', 'cellulare non valido: 12345', 'ente non riconosciuto: Amici della montagna'][errore]
     };
   });

@@ -623,7 +623,7 @@ export async function annullaEvento(f: FormData): Promise<Esito> {
 /* ---------- Simulazione (solo admin) ---------- */
 
 /** Arrivi inventati; senza id si aggiungono alla simulazione appena creata. */
-const arrivi = (id: number | null, nuova: string, quanti: number, minuti: number) => inventa(quanti, minuti).map(p => ({
+const arrivi = (id: number | null, nuova: string, quanti: number, minuti: number, gia: string[] = []) => inventa(quanti, minuti, gia).map(p => ({
   sql: `INSERT INTO arrivi_prova (simulazione_id, quando, nominativo, grado, ente, specializzazione, provenienza, cellulare, motivi) VALUES (COALESCE(?, ${nuova}),?,?,?,?,?,?,?,?)`,
   args: [id, p.quando, p.nominativo, p.grado, p.ente, p.spec, p.luogo, p.cellulare, p.motivi] }));
 /** Toglie una simulazione. Si toccano solo le ricerche nate da lei. */
@@ -641,7 +641,15 @@ export async function creaSimulazione(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const quanti = numero(f, 'quanti'), minuti = Number(f.get('minuti'));
   if (!Number.isInteger(quanti) || quanti < 1 || quanti > 100 || ![0, 5, 10, 30, 60, 120].includes(minuti)) return { errore: 'Scegli da 1 a 100 soccorritori e un tempo dall\'elenco.' };
-  if (await simulazione()) return { errore: 'C\'è già una simulazione in corso: eliminala prima di avviarne un\'altra.' };
+  // Con una simulazione gia' aperta se ne mandano altri, nella stessa.
+  const s = await simulazione();
+  if (s) {
+    const gia = await leggi<{ nominativo: string }>('SELECT nominativo FROM presenze WHERE simulazione_id = ?1 UNION ALL SELECT nominativo FROM arrivi_prova WHERE simulazione_id = ?1', [s.id]);
+    await scrivi([...arrivi(s.id, 'NULL', quanti, minuti, gia.map(x => x.nominativo)), traccia(u, 'simulazione: altri soccorritori', quanti)]);
+    await faiArrivare();
+    aggiorna();
+    return;
+  }
   const nuova = '(SELECT MAX(id) FROM simulazioni)';
   await scrivi([
     { sql: 'INSERT INTO simulazioni (creata_il) VALUES (?)', args: [adesso()] },
