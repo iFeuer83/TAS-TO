@@ -249,6 +249,8 @@ export async function eliminaRicerca(f: FormData): Promise<Esito> {
     ...svuota('= ?', id),
     { sql: persone === 'attesa' ? 'UPDATE presenze SET ricerca_id = NULL WHERE ricerca_id = ?' : 'DELETE FROM presenze WHERE ricerca_id = ?', args: [id] },
     { sql: 'DELETE FROM ricerche WHERE id = ?', args: [id] },
+    // Senza la sua ricerca la simulazione resterebbe aperta e vuota: se ne va anche lei, con i dati inventati.
+    ...(r.prova ? ['presenze WHERE simulazione_id', 'arrivi_prova WHERE simulazione_id', 'simulazioni WHERE id'].map(t => ({ sql: `DELETE FROM ${t} = ?`, args: [r.prova] })) : []),
     ...(persone === 'elimina' ? [svuotaRisposte(adesso(-ORE_RECENTI * 60))] : []),
     traccia(u, 'ricerca eliminata', id, { comune: r.comune, localita: r.localita, relazione: r.numero_relazione, anno: r.anno_relazione, inizio: r.inizio, soccorritori: n, persone })
   ]);
