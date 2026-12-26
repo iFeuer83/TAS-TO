@@ -439,6 +439,8 @@ const fuoriCon = (nome: string, s: string) => `${nome} risulta ancora fuori con 
 
 const SENZA_GPS = 'La squadra deve avere almeno un GPS, nostro o proprio: assegnalo da Modifica.';
 const senzaSquadre = (rid: number) => ({ sql: 'DELETE FROM missioni WHERE ricerca_id = ? AND NOT EXISTS (SELECT 1 FROM squadre s WHERE s.missione_id = missioni.id)', args: [rid] });
+const ultimoNumero = async (rid: number, tipo: string) => (await leggi<{ n: number }>('SELECT COALESCE(MAX(CAST(numero AS INTEGER)), 0) n FROM squadre WHERE ricerca_id = ? AND tipo = ?', [rid, tipo]))[0].n;
+const ultima = async (rid: number, s: { tipo: string; numero: string | null }) => Number(s.numero) >= await ultimoNumero(rid, s.tipo);
 const haGps = (s: { componenti: { gps: string | null }[] }) => s.componenti.some(c => c.gps);
 
 export async function salvaSquadra(f: FormData): Promise<Esito> {
@@ -465,6 +467,12 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (gemella) return { errore: `Esiste già una squadra ${tipo} ${num} in questa ricerca: usa un altro numero.` };
   const vecchia = id ? await squadra(id, rid) : undefined;
   if (id && !vecchia) return { errore: 'Squadra non trovata.' };
+  // I numeri di ogni sigla vanno in ordine, senza salti: SAF 2 nasce solo dopo SAF 1.
+  if (!vecchia || vecchia.tipo !== tipo) {
+    if (vecchia && (vecchia.uscita || !await ultima(rid, vecchia))) return { errore: `La sigla di ${nomeSquadra(vecchia)} non si può più cambiare: è già uscita o esistono ${vecchia.tipo} con numero successivo.` };
+    const prossimo = await ultimoNumero(rid, tipo) + 1;
+    if (Number(num) !== prossimo) return { errore: `La prossima squadra è ${tipo} ${prossimo}.` };
+  } else if (num !== vecchia.numero) return { errore: 'Il numero di una squadra non si cambia.' };
   const gps = lista.map(x => pulisciGps(x.gps)), nostri = gps.filter((g): g is string => !!g && g !== PROPRIO);
   if (vecchia?.uscita && !gps.some(Boolean)) return { errore: SENZA_GPS };
   const ripetuto = nostri.find((g, i) => nostri.indexOf(g) !== i);
@@ -509,6 +517,7 @@ export async function eliminaSquadra(f: FormData): Promise<Esito> {
   if (!await aperta(rid)) return { errore: CHIUSA };
   const s = await squadra(id, rid);
   if (!s || s.uscita) return { errore: 'Si può eliminare solo una squadra mai uscita.' };
+  if (!await ultima(rid, s)) return { errore: `Puoi eliminare solo l'ultima ${s.tipo} creata, per non lasciare buchi nella numerazione. Modifica invece i componenti di ${nomeSquadra(s)}.` };
   await scrivi([{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }, { sql: 'DELETE FROM squadre WHERE id = ?', args: [id] }, senzaSquadre(rid), traccia(u, 'squadra eliminata', id, s)]);
   aggiorna();
 }

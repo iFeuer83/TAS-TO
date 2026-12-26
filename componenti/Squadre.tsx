@@ -83,7 +83,8 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
 type Riga = { id: string; nome: string; gps: string; radio: string };
 function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?: Squadra; missioni: Missione[]; liberi: Presenza[]; numeri: Record<string, number>; ricercaId: number; turnoId: number; chiudi: () => void }) {
   const [tipo, setTipo] = useState(s?.tipo ?? 'SAR');
-  const [numero, setNumero] = useState(s ? s.numero ?? '' : null);
+  // Il numero lo assegna l'app: il successivo della sigla scelta.
+  const numero = s && s.tipo === tipo ? s.numero ?? '' : String((numeri[tipo] ?? 0) + 1);
   const [righe, setRighe] = useState<Riga[]>(s?.componenti.map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
   const [cerca, setCerca] = useState('');
   const [lettera, setLettera] = useState(s?.missione?.[0] ?? '');
@@ -107,7 +108,7 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
       <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
       <div className="sigle" role="radiogroup" aria-label="Sigla squadra">{TIPI.map(t => <label key={t}><input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} /><Icona di={t} lato={38} />{t}</label>)}</div>
       <div className="campi">
-        <label>Numero <input name="numero" type="number" min={1} required value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
+        <label>Numero (automatico) <input name="numero" readOnly className="fisso" value={numero} /></label>
         <label>Mission assegnata <span className="mission">
           <select name="mission_tipo" aria-label="Zona, Linea o Punto" value={lettera} onChange={e => { setLettera(e.target.value); if (!e.target.value) setCifre(''); }}><option value="">Da assegnare</option>{MISSIONI.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}</select>
           <input name="mission_numero" type="number" min={1} max={9999} aria-label="Numero della mission" placeholder="N." disabled={!lettera} required={!!lettera} value={cifre} onChange={e => setCifre(e.target.value)} /></span></label>
