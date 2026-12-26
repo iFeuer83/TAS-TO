@@ -105,8 +105,8 @@ export async function missioni(ricercaId: number): Promise<Missione[]> {
 export const squadreUscite = (ricercaId: number) => leggi<{ id: number; tipo: string; numero: string; missione: string | null; rientro: string | null }>(
   `SELECT ${CAMPI_SQUADRA} FROM squadre s WHERE s.ricerca_id = ? AND s.uscita IS NOT NULL ORDER BY s.progressivo`, [ricercaId]);
 
-export type Evento = { id: number; quando: string; chi: string; come: string | null; evento: string; coordinate1: string | null; coordinate2: string | null; annullata: number; origine: string | null };
-export const cronologico = (ricercaId: number) => leggi<Evento>('SELECT id, quando, chi, come, evento, coordinate1, coordinate2, annullata, origine FROM cronologico WHERE ricerca_id = ? ORDER BY quando, id', [ricercaId]);
+export type Evento = { id: number; quando: string; chi: string; come: string | null; evento: string; coordinate1: string | null; coordinate2: string | null; annullata: number; origine: string | null; importante: number };
+export const cronologico = (ricercaId: number) => leggi<Evento>('SELECT id, quando, chi, come, evento, coordinate1, coordinate2, annullata, origine, importante FROM cronologico WHERE ricerca_id = ? ORDER BY quando, id', [ricercaId]);
 
 export type ChiusuraStorica = Omit<Chiusura, 'ritrovata_squadra'> & { id: number; chiusa_il: string; chiusa_da: string | null; riaperta_il: string | null; riaperta_da: string | null; motivo_riapertura: string | null };
 export const chiusure = (ricercaId: number) => leggi<ChiusuraStorica>('SELECT * FROM chiusure WHERE ricerca_id = ? ORDER BY id DESC', [ricercaId]);

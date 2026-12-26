@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { leggi } from '@/lib/db';
 import { luogo } from '@/lib/luogo';
 import Icona from './Icona';
+import { daInviare } from '@/lib/telegram';
 import { AvvisiMeteo, MeteoTestata } from './Meteo';
 import { esci } from '@/app/azioni';
 import type { Utente } from '@/lib/auth';
@@ -11,6 +12,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
   const p = ricerca?.stato === 'aperta' ? luogo(ricerca) : null;
   const fuori = p ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM squadre WHERE ricerca_id = ? AND uscita IS NOT NULL AND rientro IS NULL', [ricerca!.id]))[0].n : 0;
   const arrivi = ricerca?.prova ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM arrivi_prova WHERE simulazione_id = ?', [ricerca.prova]))[0].n : 0;
+  const richiamo = ricerca && attiva !== 'telegram' ? await daInviare(ricerca) : null;
   const q = turno ? `?turno=${turno}` : '';
   return (
     <><header className="testata solo-schermo">
@@ -25,10 +27,11 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>
       {ricerca && <nav>
-        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['cronologico', '/cronologico', 'registro', 'Cronologico']] as const).map(([k, via, disegno, nome]) =>
+        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['cronologico', '/cronologico', 'registro', 'Cronologico'], ['telegram', '/telegram', 'aereo', 'Telegram']] as const).map(([k, via, disegno, nome]) =>
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>
+    {richiamo && <p className="richiamo-telegram solo-schermo"><Link href={`/ricerca/${ricerca!.id}/telegram`}>📨 {richiamo}</Link></p>}
     {!!ricerca?.prova && <p className="prova"><strong>SIMULAZIONE</strong> dati inventati<span className="solo-schermo">{arrivi ? `, ${arrivi} soccorritori ancora in arrivo` : ', sono arrivati tutti'}</span></p>}
     {p && <AvvisiMeteo luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} />}</>);
 }

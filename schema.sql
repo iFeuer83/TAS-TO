@@ -37,3 +37,6 @@ ALTER TABLE cronologico ADD COLUMN origine TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cronologico_origine ON cronologico (ricerca_id, origine);
 CREATE TABLE IF NOT EXISTS telefoni_pca (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE, numero TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_missione_numero ON missioni (ricerca_id, numero);
+CREATE TABLE IF NOT EXISTS impostazioni (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_invii (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, utente TEXT NOT NULL, operatore TEXT NOT NULL, testo TEXT NOT NULL, consegna TEXT NOT NULL CHECK (consegna IN ('inviato','a mano')));
+ALTER TABLE cronologico ADD COLUMN importante INTEGER NOT NULL DEFAULT 0;

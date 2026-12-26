@@ -4,6 +4,8 @@ import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
 import Aggiorna from '@/componenti/Aggiorna';
+import { Collega } from '@/componenti/Telegram';
+import { gruppoScelto } from '@/lib/telegram';
 import Pulizia from '@/componenti/Pulizia';
 import { daPulire, operatoriTas, orfane } from '@/lib/dati';
 import { adesso, ORE_RECENTI } from '@/lib/tempo';
@@ -19,6 +21,7 @@ export default async function Utenti() {
       <p className="nota">Sono i nomi proposti nei dati del turno. Togliere un nome da qui non lo cancella dai turni già compilati.</p>
       <NuoviOperatori operatori={operatori} />
       <ul className="elenco-operatori">{operatori.map(o => <li key={o.id}>{o.nome}<Modulo azione={togliOperatore} avviso="" className="tappa" conferma={`Togliere ${o.nome} dagli operatori TAS 2?`}><input type="hidden" name="id" value={o.id} /><button aria-label={`Elimina ${o.nome}`}>Elimina</button></Modulo></li>)}</ul></section>
+    <Collega attuale={(await gruppoScelto())?.nome ?? null} />
     <Modulo azione={creaUtente} className="scheda" avviso="Utente creato"><h2>Nuovo utente</h2><div className="campi">
       <label>Nome utente <input name="nome" autoComplete="off" required /></label>
       <label>Password <input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>

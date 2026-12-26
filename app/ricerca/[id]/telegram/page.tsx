@@ -1,0 +1,19 @@
+import Testata from '@/componenti/Testata';
+import { Messaggio } from '@/componenti/Telegram';
+import { operatoriTas } from '@/lib/dati';
+import { contesto } from '@/lib/pagina';
+import { bozza, daInviare, gruppoScelto, invii, ORE_AGGIORNAMENTO } from '@/lib/telegram';
+import { dataOra } from '@/lib/tempo';
+export const dynamic = 'force-dynamic';
+export default async function Telegram({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
+  // La chiusura va comunicata: per le prime ore questa scheda resta aperta anche agli operatori.
+  const { utente, ricerca: r, turni, scelto } = await contesto(params, searchParams, true);
+  const [b, operatori, g, storia, motivo] = await Promise.all([bozza(r, turni[turni.length - 1]), operatoriTas(), gruppoScelto(), invii(r.id), daInviare(r)]);
+  return (<><Testata utente={utente} ricerca={r} attiva="telegram" turno={scelto} /><main>
+    {r.prova ? <p className="avviso">È una simulazione: puoi provare la bozza, ma non si invia nulla.</p> : <p className="nota">{motivo ?? `L'app ricorda di aggiornare il gruppo ogni ${ORE_AGGIORNAMENTO} ore e quando ci sono novità importanti.`}</p>}
+    <Messaggio key={storia[0]?.id ?? 0} ricercaId={r.id} iniziale={b.testo} aggiunte={b.aggiunte} operatori={operatori.map(o => o.nome)} gruppo={g?.nome ?? null} prova={!!r.prova} />
+    <section className="scheda"><h2>Messaggi inviati <span className="conta">{storia.length}</span></h2>
+      {storia.map(x => <details key={x.id}><summary>{dataOra(x.quando)}, {x.operatore}{x.consegna === 'a mano' && ' (inviato a mano)'}</summary><p className="testo-evento">{x.testo}</p></details>)}
+      {!storia.length && <p className="vuoto">Ancora nessuno.</p>}</section>
+  </main></>);
+}

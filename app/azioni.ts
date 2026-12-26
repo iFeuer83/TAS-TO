@@ -210,7 +210,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     traccia(u, 'ricerca chiusa', id)
   ]);
   aggiorna();
-  redirect('/');
+  redirect(r.prova ? '/' : `/ricerca/${id}/telegram`);
 }
 export async function riapriRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
@@ -236,7 +236,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
 const svuota = (quali: string, id: number) => [
   { sql: `UPDATE ricerche SET ritrovata_squadra = NULL WHERE id ${quali}`, args: [id] },
   { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${quali})`, args: [id] },
-  ...['chiusure', 'cronologico', 'squadre', 'missioni', 'turni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
+  ...['telegram_invii', 'chiusure', 'cronologico', 'squadre', 'missioni', 'turni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
 ];
 
 export async function eliminaRicerca(f: FormData): Promise<Esito> {
@@ -560,6 +560,7 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
 
 export async function salvaEvento(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
+  const importante = f.get('importante') ? 1 : 0;
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = testo(f, 'chi'), come = testo(f, 'come');
   const descrizione = String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim();
   if (!await aperta(rid)) return { errore: CHIUSA };
@@ -576,9 +577,9 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
     if (scritte && !punto && scritte === [prima.coordinate1, prima.coordinate2].filter(Boolean).join(' ')) coord = [prima.coordinate1, prima.coordinate2];
     else if (scritte && !punto) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
     if (prima.origine?.startsWith('squadra:') && prima.quando !== q) return { errore: 'Questo orario viene dalla squadra: correggilo in Composizione squadre, "Orari ed esito".' };
-    await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ? WHERE id = ? AND ricerca_id = ?', args: [q, chi, come, descrizione, ...coord, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
+    await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ?, importante = ? WHERE id = ? AND ricerca_id = ?', args: [q, chi, come, descrizione, ...coord, importante, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
   } else if (scritte && !punto) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
-  else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il) VALUES (?,?,?,?,?,?,?,?,?)', args: [q, chi, come, descrizione, ...coord, rid, u.nome, adesso()] }]);
+  else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il, importante) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [q, chi, come, descrizione, ...coord, rid, u.nome, adesso(), importante] }]);
   aggiorna();
 }
 /** Un registro non si cancella: la riga resta, barrata. */

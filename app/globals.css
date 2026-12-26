@@ -116,3 +116,6 @@ button.primario.lampeggia { background:var(--richiamo); border-color:var(--richi
 .riepilogo .spec { white-space:nowrap; }
 @media screen { .riepilogo th,.riepilogo td { padding-left:8px; padding-right:8px; } .riepilogo th.sigla { min-width:120px; } .riepilogo th.capo-squadra { min-width:190px; } .riepilogo th.note-col { min-width:160px; }
 .riepilogo .situazione { width:150px; } .riepilogo .situazione .stato,.riepilogo .situazione button { white-space:nowrap; } main.ampio:has(.riepilogo) { max-width:1800px; } .riepilogo .situazione .stato { font-size:.82rem; padding:3px 7px; } .riepilogo .situazione button { font-size:.82rem; padding:5px 8px; min-height:32px; margin-top:4px; } }
+.richiamo-telegram { margin:0; padding:8px 16px; background:#2a9fd8; animation:respiro 1.6s ease-in-out infinite; } .richiamo-telegram a { color:#fff; font-weight:700; } .prova + .richiamo-telegram { display:none; }
+textarea[name=testo] { width:100%; margin-bottom:10px; } details { margin:8px 0; } summary { cursor:pointer; font-weight:600; } .aggiunta { display:flex; gap:10px; align-items:start; white-space:pre-line; overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) { .richiamo-telegram { animation:none; } }

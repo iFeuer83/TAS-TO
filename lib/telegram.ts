@@ -1,0 +1,97 @@
+import 'server-only';
+import { leggiCoordinate } from './coordinate';
+import { chiusura, cronologico, presenti, type Ricerca, type Turno } from './dati';
+import { leggi } from './db';
+import { CODICI, nomeMotivo } from './esito';
+import { nomeSquadra } from './squadre';
+import { adesso, dataOra, oreTra, riapribile } from './tempo';
+
+/** Ogni quante ore l'app ricorda di aggiornare il gruppo. */
+export const ORE_AGGIORNAMENTO = 4;
+
+/** Link che apre il punto in Google Maps; vuoto se le coordinate non si leggono. */
+export function mappa(coordinate?: string | null) {
+  const p = leggiCoordinate(coordinate);
+  return p ? `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lon.toFixed(6)}` : '';
+}
+
+export type Invio = { id: number; quando: string; operatore: string; testo: string; consegna: string };
+export const invii = (id: number) => leggi<Invio>('SELECT id, quando, operatore, testo, consegna FROM telegram_invii WHERE ricerca_id = ? ORDER BY id DESC', [id]);
+
+/** Perche' e' il momento di aggiornare il gruppo; null se non serve. */
+export async function daInviare(r: Ricerca): Promise<string | null> {
+  if (r.prova) return null;
+  const [x] = await leggi<{ ultimo: string | null; chiusa_il: string | null; importanti: number; riaperta: number }>(
+    `WITH u AS (SELECT MAX(quando) q FROM telegram_invii WHERE ricerca_id = ?1)
+     SELECT (SELECT q FROM u) ultimo, chiusa_il,
+       (SELECT COUNT(*) FROM cronologico WHERE ricerca_id = ?1 AND importante = 1 AND annullata = 0 AND inserita_il > COALESCE((SELECT q FROM u), '')) importanti,
+       (SELECT COUNT(*) FROM chiusure WHERE ricerca_id = ?1 AND riaperta_il > COALESCE((SELECT q FROM u), '')) riaperta
+     FROM ricerche WHERE id = ?1`, [r.id]);
+  if (r.stato === 'chiusa') return riapribile(x.chiusa_il) && x.chiusa_il! > (x.ultimo ?? '') ? 'Comunica al gruppo la chiusura della ricerca' : null;
+  if (x.riaperta) return 'Comunica al gruppo la riapertura della ricerca';
+  if (x.importanti) return 'Novità importanti da comunicare al gruppo';
+  const da = x.ultimo ?? r.inizio;
+  return da && oreTra(da, adesso()) >= ORE_AGGIORNAMENTO ? `Aggiornamento da inviare: ${x.ultimo ? `l'ultimo è del ${dataOra(x.ultimo)}` : 'nessun messaggio ancora inviato'}` : null;
+}
+
+/** Testo proposto. Solo numeri e sigle: nessun nominativo ne' cellulare. */
+export async function bozza(r: Ricerca, t: Turno) {
+  const [qui, c, eventi, ultimo, squadre, totale] = await Promise.all([
+    presenti(r.id), chiusura(r.id), cronologico(r.id), invii(r.id),
+    leggi<{ tipo: string; numero: string | null; missione: string | null; uscita: string | null; rientro: string | null; esito: string | null }>(
+      'SELECT tipo, numero, (SELECT tipo || numero FROM missioni WHERE id = squadre.missione_id) missione, uscita, rientro, esito FROM squadre WHERE ricerca_id = ? ORDER BY progressivo', [r.id]),
+    leggi<{ n: number }>('SELECT COUNT(*) n FROM presenze WHERE ricerca_id = ? AND scartata = 0', [r.id])]);
+  const chiusa = r.stato === 'chiusa', ora = adesso();
+  const enti = new Map<string, number>();
+  for (const p of qui) enti.set(p.ente ?? 'Altri', (enti.get(p.ente ?? 'Altri') ?? 0) + 1);
+  const fuori = squadre.filter(s => s.uscita && !s.rientro), battute = [...new Set(squadre.filter(s => s.esito === 'battuta' && s.missione).map(s => s.missione))];
+  const righe = [
+    chiusa ? '✅ RICERCA CHIUSA' : '🔴 RICERCA IN CORSO',
+    `${r.comune}${r.localita ? `, ${r.localita}` : ''}`,
+    `Aggiornamento del ${dataOra(ora)}${t.turno_tas ? `, turno TAS ${t.turno_tas}` : ''}`,
+  ];
+  if (chiusa && c.motivo) {
+    righe.push('', c.motivo === 'ritrovamento' ? `PERSONA RITROVATA: INDIA ${c.codice}, ${CODICI[c.codice!]?.[1].toLowerCase()}` : `Chiusura: ${nomeMotivo(c.motivo).toLowerCase()}`);
+    if (c.motivo === 'ritrovamento') {
+      righe.push(`Ore ${dataOra(c.ritrovata_il)}`);
+      if (mappa(c.ritrovata_dove)) righe.push(`Punto del ritrovamento: ${mappa(c.ritrovata_dove)}`);
+    }
+  }
+  righe.push('', chiusa ? `Soccorritori intervenuti: ${totale[0].n}` : `Personale presente: ${qui.length} (intervenuti in tutto: ${totale[0].n})`);
+  if (!chiusa && enti.size) righe.push(...[...enti].sort((a, b) => b[1] - a[1]).map(([e, n]) => `• ${e}: ${n}`));
+  if (!chiusa) {
+    righe.push('', `Squadre in attività: ${fuori.length}, rientrate: ${squadre.filter(s => s.rientro).length}, in preparazione: ${squadre.filter(s => !s.uscita).length}`);
+    if (fuori.length) righe.push(`Fuori: ${fuori.map(s => `${nomeSquadra(s)}${s.missione ? ` (${s.missione})` : ''}`).join(', ')}`);
+  }
+  if (battute.length) righe.push(`Battute: ${battute.join(', ')}`);
+  const nuovi = eventi.filter(e => e.importante && !e.annullata && (!ultimo[0] || e.quando >= ultimo[0].quando));
+  if (nuovi.length) righe.push('', 'Da segnalare:', ...nuovi.map(rigaEvento));
+  if (!chiusa && mappa(r.coordinate)) righe.push('', `Zona della ricerca: ${mappa(r.coordinate)}`);
+  if (!chiusa && t.telefono_pca) righe.push('', `Telefono PCA: ${t.telefono_pca}`);
+  return {
+    testo: righe.join('\n'),
+    aggiunte: eventi.filter(e => !e.annullata && !e.origine && !nuovi.includes(e)).slice(-8).reverse().map(e => ({ id: e.id, riga: rigaEvento(e) }))
+  };
+}
+function rigaEvento(e: { quando: string; evento: string; coordinate1: string | null; coordinate2: string | null }) {
+  const dove = mappa([e.coordinate1, e.coordinate2].filter(Boolean).join(' '));
+  return `• ${e.quando.slice(11)} ${e.evento}${dove ? `\n  ${dove}` : ''}`;
+}
+
+/** Chiamata al bot. Il codice resta solo nelle variabili di Vercel e non compare mai negli errori. */
+export async function bot<T>(metodo: string, corpo: object): Promise<{ ok: true; result: T } | { ok: false; errore: string }> {
+  const token = process.env.TELEGRAM_TOKEN?.trim();
+  if (!token) return { ok: false, errore: 'Manca il codice del bot: va inserito su Vercel come TELEGRAM_TOKEN.' };
+  try {
+    const x = await fetch(`https://api.telegram.org/bot${token}/${metodo}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    const j = await x.json() as { ok: boolean; result: T; description?: string };
+    return j.ok ? { ok: true, result: j.result } : { ok: false, errore: x.status === 401 ? 'Telegram non riconosce il codice del bot (TELEGRAM_TOKEN).' : `Telegram ha risposto: ${j.description ?? x.status}` };
+  } catch {
+    return { ok: false, errore: 'Telegram non risponde. Controlla nel gruppo se il messaggio è arrivato prima di riprovare.' };
+  }
+}
+export const gruppo = async () => (await leggi<{ valore: string }>("SELECT valore FROM impostazioni WHERE chiave = 'telegram_gruppo'"))[0];
+export async function gruppoScelto() {
+  const g = await gruppo();
+  return g ? JSON.parse(g.valore) as { id: number; nome: string } : null;
+}

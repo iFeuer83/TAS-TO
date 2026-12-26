@@ -21,6 +21,7 @@ function Campi({ e, ricercaId, ora, nomi }: { e?: Evento; ricercaId: number; ora
       <label>Chi <input name="chi" list="chi" defaultValue={e?.chi} autoComplete="off" required /></label>
       <div className="largo"><span>Come</span><div className="scelta">{COME.map(([k, t]) => <label key={k}><input type="radio" name="come" value={k} defaultChecked={e ? e.come === k : k === 'R'} /> {t}</label>)}</div></div>
       <label className="intero">Informazioni, evento <textarea name="evento" rows={2} defaultValue={e?.evento} required /></label>
+      <label className="spunta intero"><input type="checkbox" name="importante" defaultChecked={!!e?.importante} /> Importante: da comunicare su Telegram</label>
       <CampoCoordinate nome="coordinate" titolo="Coordinate WGS 84 (facoltative)" valore={e ? unite(e) : ''} />
     </div><datalist id="chi">{nomi.map(n => <option key={n} value={n} />)}</datalist></>;
 }

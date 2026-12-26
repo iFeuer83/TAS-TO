@@ -3,14 +3,19 @@ import { notFound, redirect } from 'next/navigation';
 import { richiediUtente } from './auth';
 import { faiArrivare } from './simulazione';
 import { ricerca, turni } from './dati';
+import { leggi } from './db';
+import { riapribile } from './tempo';
 /** Dati comuni alle pagine di una ricerca. Senza indicazioni si apre l'ultimo turno. */
-export async function contesto(params: Promise<{ id: string }>, query?: Promise<{ turno?: string }>) {
+export async function contesto(params: Promise<{ id: string }>, query?: Promise<{ turno?: string }>, ancheAppenaChiusa = false) {
   const utente = await richiediUtente();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const [r, t] = await Promise.all([ricerca(id), turni(id)]);
   // Le ricerche chiuse le consulta solo l'admin: vale per tutte le schede e per l'esportazione.
-  if (utente.ruolo !== 'admin' && r?.stato !== 'aperta') redirect('/');
+  if (utente.ruolo !== 'admin' && r?.stato !== 'aperta') {
+    const [c] = ancheAppenaChiusa && r ? await leggi<{ chiusa_il: string | null }>('SELECT chiusa_il FROM ricerche WHERE id = ?', [id]) : [];
+    if (!riapribile(c?.chiusa_il ?? null)) redirect('/');
+  }
   if (!r || !t.length) notFound();
   if (r.prova && r.stato === 'aperta') await faiArrivare();
   const voluto = Number((await query)?.turno);
