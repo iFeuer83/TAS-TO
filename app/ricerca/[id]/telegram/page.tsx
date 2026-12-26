@@ -10,8 +10,8 @@ export default async function Telegram({ params, searchParams }: { params: Promi
   const { utente, ricerca: r, turni, scelto } = await contesto(params, searchParams, true);
   const [b, operatori, g, storia, motivo] = await Promise.all([bozza(r, turni[turni.length - 1]), operatoriTas(), gruppoScelto(), invii(r.id), daInviare(r)]);
   return (<><Testata utente={utente} ricerca={r} attiva="telegram" turno={scelto} /><main>
-    {r.prova ? <p className="avviso">È una simulazione: puoi provare la bozza, ma non si invia nulla.</p> : <p className="nota">{motivo ?? `L'app ricorda di aggiornare il gruppo ogni ${ORE_AGGIORNAMENTO} ore e quando ci sono novità importanti.`}</p>}
-    <Messaggio key={storia[0]?.id ?? 0} ricercaId={r.id} iniziale={b.testo} aggiunte={b.aggiunte} operatori={operatori.map(o => o.nome)} gruppo={g?.nome ?? null} prova={!!r.prova} />
+    {r.prova ? <p className="avviso">{utente.ruolo === 'admin' ? 'È una simulazione: il messaggio parte davvero, con la scritta PROVA in testa.' : 'È una simulazione: può inviare al gruppo solo un admin.'}</p> : <p className="nota">{motivo ?? `L'app ricorda di aggiornare il gruppo ogni ${ORE_AGGIORNAMENTO} ore e quando ci sono novità importanti.`}</p>}
+    <Messaggio key={storia[0]?.id ?? 0} ricercaId={r.id} iniziale={b.testo} aggiunte={b.aggiunte} operatori={operatori.map(o => o.nome)} gruppo={g?.nome ?? null} prova={!!r.prova} admin={utente.ruolo === 'admin'} />
     <section className="scheda"><h2>Messaggi inviati <span className="conta">{storia.length}</span></h2>
       {storia.map(x => <details key={x.id}><summary>{dataOra(x.quando)}, {x.operatore}{x.consegna === 'a mano' && ' (inviato a mano)'}</summary><p className="testo-evento">{x.testo}</p></details>)}
       {!storia.length && <p className="vuoto">Ancora nessuno.</p>}</section>

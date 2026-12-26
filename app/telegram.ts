@@ -12,11 +12,12 @@ export async function inviaTelegram(f: FormData): Promise<{ errore?: string } | 
   const r = await ricerca(rid);
   const [c] = await leggi<{ chiusa_il: string | null }>('SELECT chiusa_il FROM ricerche WHERE id = ?', [rid]);
   if (!r || (r.stato === 'chiusa' && u.ruolo !== 'admin' && !riapribile(c?.chiusa_il))) return { errore: 'Ricerca non disponibile.' };
-  if (r.prova) return { errore: 'È una simulazione: al gruppo non si inviano dati inventati.' };
+  if (r.prova && u.ruolo !== 'admin') return { errore: 'È una simulazione: può inviare al gruppo solo un admin.' };
   const operatore = String(f.get('operatore') ?? ''), testo = String(f.get('testo') ?? '').replace(/\r\n/g, '\n').trim();
   if (!(await leggi('SELECT 1 FROM operatori_tas WHERE nome = ?', [operatore])).length) return { errore: 'Scegli chi invia dall\'elenco degli operatori TAS 2.' };
   if (!testo) return { errore: 'Il messaggio è vuoto.' };
-  const messaggio = `${testo}\n\nInviato da: ${operatore} (TAS 2)`;
+  // L'avviso si aggiunge qui, cosi' non si puo' togliere correggendo il testo.
+  const messaggio = `${r.prova ? '⚠️ PROVA - SIMULAZIONE, dati inventati ⚠️\n\n' : ''}${testo}\n\nInviato da: ${operatore} (TAS 2)`;
   if (messaggio.length > 4000) return { errore: 'Messaggio troppo lungo per Telegram: accorcialo.' };
   if (!aMano) {
     const g = await gruppoScelto();

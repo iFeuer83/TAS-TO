@@ -210,7 +210,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     traccia(u, 'ricerca chiusa', id)
   ]);
   aggiorna();
-  redirect(r.prova ? '/' : `/ricerca/${id}/telegram`);
+  redirect(r.prova && u.ruolo !== 'admin' ? '/' : `/ricerca/${id}/telegram`);
 }
 export async function riapriRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
