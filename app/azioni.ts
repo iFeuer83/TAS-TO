@@ -445,10 +445,12 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (!/^[1-9]\d{0,3}$/.test(num)) return { errore: 'Il numero della squadra deve essere un numero intero, da 1 in su.' };
   if (!TIPI.includes(tipo)) return { errore: 'Scegli la sigla della squadra.' };
   if (!id && !(await turni(rid)).some(t => t.id === tid)) return { errore: 'Turno non trovato.' };
-  // "nuova:Z" crea la prossima mission; un numero indica una mission gia' esistente.
-  const scelta = testo(f, 'missione') ?? '', nuova = MISSIONI.find(([k]) => scelta === `nuova:${k}`)?.[0];
-  const missione = nuova ? null : Number(scelta) || null;
-  if (missione && !(await leggi('SELECT 1 FROM missioni WHERE id = ? AND ricerca_id = ?', [missione, rid])).length) return { errore: 'Mission non trovata.' };
+  // La mission la compone l'operatore: lettera e numero liberi, anche non consecutivi.
+  const lettera = testo(f, 'mission_tipo'), cifre = (testo(f, 'mission_numero') ?? '').trim();
+  if (lettera && !MISSIONI.some(([k]) => k === lettera)) return { errore: 'Scegli Zona, Linea o Punto.' };
+  if (lettera && !/^[1-9]\d{0,3}$/.test(cifre)) return { errore: 'Scrivi il numero della mission (da 1 in su).' };
+  if (!lettera && cifre) return { errore: 'Hai scritto il numero della mission: scegli anche Zona, Linea o Punto.' };
+  const scelta = lettera ? lettera + cifre : '';
   const lista = JSON.parse(String(f.get('componenti') ?? '[]')) as { id: string; gps?: string; radio?: string }[];
   if (!lista.length || lista.length > MAX_COMPONENTI) return { errore: `Una squadra ha da 1 a ${MAX_COMPONENTI} componenti.` };
   const [gemella] = await leggi("SELECT 1 FROM squadre WHERE ricerca_id = ? AND tipo = ? AND numero = ? AND id <> ?", [rid, tipo, num, id]);
@@ -478,9 +480,9 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
   if (occupato && !(id && (await squadra(id, rid))!.rientro)) return { errore: `${occupato.nominativo} è già nella squadra ${nomeSquadra(occupato)}.` };
   const pulito = (s?: string) => String(s ?? '').trim() || null;
   const rif = id ? { sql: '?', args: [id] } : { sql: '(SELECT MAX(id) FROM squadre WHERE ricerca_id = ?)', args: [rid] };
-  const rifM = nuova ? { sql: '(SELECT id FROM missioni WHERE ricerca_id = ? ORDER BY numero DESC LIMIT 1)', args: [rid] } : { sql: '?', args: [missione] };
+  const rifM = lettera ? { sql: '(SELECT id FROM missioni WHERE ricerca_id = ? AND tipo = ? AND numero = ?)', args: [rid, lettera, Number(cifre)] } : { sql: '?', args: [null] };
   await scrivi([
-    ...(nuova ? [{ sql: 'INSERT INTO missioni (ricerca_id, tipo, numero) SELECT ?, ?, COALESCE(MAX(numero), 0) + 1 FROM missioni WHERE ricerca_id = ?', args: [rid, nuova, rid] }] : []),
+    ...(lettera ? [{ sql: 'INSERT OR IGNORE INTO missioni (ricerca_id, tipo, numero) VALUES (?, ?, ?)', args: [rid, lettera, Number(cifre)] }] : []),
     id ? { sql: `UPDATE squadre SET tipo = ?, numero = ?, missione_id = ${rifM.sql} WHERE id = ? AND ricerca_id = ?`, args: [tipo, num, ...rifM.args, id, rid] }
       : { sql: `INSERT INTO squadre (ricerca_id, turno_id, progressivo, tipo, numero, missione_id)
           SELECT ?, id, (SELECT COALESCE(MAX(progressivo), 0) + 1 FROM squadre WHERE ricerca_id = ?), ?, ?, ${rifM.sql} FROM turni WHERE id = ? AND ricerca_id = ?`, args: [rid, rid, tipo, num, ...rifM.args, tid, rid] },

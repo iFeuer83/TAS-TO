@@ -69,27 +69,32 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
   const [numero, setNumero] = useState(s ? s.numero ?? '' : null);
   const [righe, setRighe] = useState<Riga[]>(s?.componenti.map(c => ({ id: c.presenza_id, nome: c.nominativo, gps: c.gps ?? '', radio: c.radio ?? '' })) ?? []);
   const [cerca, setCerca] = useState('');
-  const [mission, setMission] = useState(String(s?.missione_id ?? ''));
-  const prossimo = Math.max(0, ...missioni.map(m => Number(m.nome.slice(1)))) + 1;
-  const passati = altri(missioni.find(m => String(m.id) === mission), s);
+  const [lettera, setLettera] = useState(s?.missione?.[0] ?? '');
+  const [cifre, setCifre] = useState(s?.missione?.slice(1) ?? '');
+  const sigla = lettera && Number(cifre) ? `${lettera}${Number(cifre)}` : '';
+  const passati = altri(missioni.find(m => m.nome === sigla), s);
+  // Le mission gia' date in questa ricerca, per averle sott'occhio mentre si sceglie.
+  const usate = missioni.filter(m => altri(m, s).length > 0);
+  const avviso = passati.length > 0 && sigla !== s?.missione ? `${sigla} è già stata assegnata a: ${passati.map(racconta).join(', ')}. Assegnarla comunque?` : undefined;
   const cambia = (i: number, v: Partial<Riga>) => setRighe(righe.map((r, k) => (k === i ? { ...r, ...v } : r)));
   const scelti = new Set(righe.map(r => r.id));
   // Chi viene tolto dalla squadra torna subito tra i disponibili.
   const tutti = [...(s?.componenti.map(c => ({ id: c.presenza_id, nominativo: c.nominativo, ente: c.ente, specializzazione: c.specializzazione })) ?? []), ...liberi];
   const proposte = tutti.filter((p, i) => !scelti.has(p.id) && tutti.findIndex(x => x.id === p.id) === i && `${p.nominativo} ${p.ente} ${p.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
   return (<>
-    <Modulo azione={salvaSquadra} fatto={chiudi}>
+    <Modulo azione={salvaSquadra} fatto={chiudi} conferma={avviso}>
       <h2>{s ? nomeSquadra(s) : 'Nuova squadra'}</h2>
       <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="turno_id" value={turnoId} /><input type="hidden" name="id" value={s?.id ?? ''} />
       <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
       <div className="sigle" role="radiogroup" aria-label="Sigla squadra">{TIPI.map(t => <label key={t}><input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} /><Icona di={t} lato={38} />{t}</label>)}</div>
       <div className="campi">
         <label>Numero <input name="numero" type="number" min={1} required value={numero ?? String((numeri[tipo] ?? 0) + 1)} onChange={e => setNumero(e.target.value)} /></label>
-        <label>Mission assegnata <select name="missione" value={mission} onChange={e => setMission(e.target.value)}><option value="">Da assegnare</option>
-          <optgroup label="Nuova">{MISSIONI.map(([k, n]) => <option key={k} value={`nuova:${k}`}>{k}{prossimo} ({k === 'P' ? 'nuovo' : 'nuova'} {n.toLowerCase()})</option>)}</optgroup>
-          {missioni.length > 0 && <optgroup label="Già esistenti">{missioni.map(m => <option key={m.id} value={m.id}>{m.nome}{altri(m, s).length > 0 && `, ${altri(m, s).map(racconta).join(', ')}`}</option>)}</optgroup>}</select></label>
+        <label>Mission assegnata <span className="mission">
+          <select name="mission_tipo" aria-label="Zona, Linea o Punto" value={lettera} onChange={e => { setLettera(e.target.value); if (!e.target.value) setCifre(''); }}><option value="">Da assegnare</option>{MISSIONI.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}</select>
+          <input name="mission_numero" type="number" min={1} max={9999} aria-label="Numero della mission" placeholder="N." disabled={!lettera} required={!!lettera} value={cifre} onChange={e => setCifre(e.target.value)} /></span></label>
       </div>
-      {passati.length > 0 && <p className="avviso">Questa mission è già stata assegnata a: {passati.map(racconta).join(', ')}. Confermando, la squadra la ripeterà.</p>}
+      {usate.length > 0 && <p className="nota">Già assegnate: {usate.map(m => `${m.nome} (${altri(m, s).map(p => p.squadra).join(', ')})`).join(' · ')}</p>}
+      {passati.length > 0 && <p className="avviso">Attenzione: {sigla} è già stata assegnata a: {passati.map(racconta).join(', ')}. Puoi confermare lo stesso.</p>}
       <h3>Componenti ({righe.length} di {MAX_COMPONENTI})</h3>
       {!righe.length && <p className="nota">Il primo che scegli è il team leader. Serve almeno un GPS per squadra.</p>}
       {righe.map((r, i) => <div key={r.id} className="componente">

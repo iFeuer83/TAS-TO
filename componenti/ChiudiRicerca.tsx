@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { chiudiRicerca } from '@/app/azioni';
 import type { Ricerca } from '@/lib/dati';
-import { CODICI, MOTIVI, type Chiusura } from '@/lib/esito';
+import { CODICI, MOTIVI, SPIEGAZIONI, type Chiusura } from '@/lib/esito';
 import { perInput } from '@/lib/tempo';
 import CampoCoordinate from './Coordinate';
 import Modulo from './Modulo';
@@ -12,8 +12,8 @@ export default function ChiudiRicerca({ r, c, squadre, anno, ora, avviso }: { r:
   const [motivo, setMotivo] = useState(c.motivo ?? '');
   const [chi, setChi] = useState(c.ritrovata_squadra ? 'squadra' : c.ritrovata_altri ? 'altri' : '');
   const [ignote, setIgnote] = useState(c.motivo === 'ritrovamento' && !c.ritrovata_dove);
-  const scelte = (nome: string, voci: readonly (readonly [string, string])[], valore: string | undefined, cambia?: (v: string) => void, numerate = false) => (
-    <div className="scelta">{voci.map(([k, t]) => <label key={k}><input type="radio" name={nome} value={k} required {...(cambia ? { checked: valore === k, onChange: () => cambia(k) } : { defaultChecked: valore === k })} />{numerate && <b className={`codice c${k}`}>{k}</b>} {t}</label>)}</div>);
+  const scelte = (nome: string, voci: readonly (readonly [string, string])[], valore: string | undefined, cambia?: (v: string) => void) => (
+    <div className="scelta">{voci.map(([k, t]) => <label key={k}><input type="radio" name={nome} value={k} required {...(cambia ? { checked: valore === k, onChange: () => cambia(k) } : { defaultChecked: valore === k })} />{t}</label>)}</div>);
   return (
     <Modulo azione={chiudiRicerca} className="scheda" avviso="" conferma={avviso ? `${avviso} Chiudere comunque la ricerca?` : 'Chiudere la ricerca?'}>
       <h2>Chiusura della ricerca</h2>
@@ -25,7 +25,8 @@ export default function ChiudiRicerca({ r, c, squadre, anno, ora, avviso }: { r:
       </div>
       <h3>Perché si chiude?</h3>{scelte('motivo', MOTIVI, motivo, setMotivo)}
       {motivo === 'ritrovamento' && <>
-        <h3>Condizioni della persona</h3>{scelte('codice', CODICI, c.codice === null ? undefined : String(c.codice), undefined, true)}
+        <h3>Condizioni della persona (codice INDIA)</h3>
+        <div className="india">{CODICI.map(([k, t]) => <label key={k}><input type="radio" name="codice" value={k} required defaultChecked={c.codice !== null && String(c.codice) === k} /><b className={`codice c${k}`}>INDIA {k}</b><span>{t}{SPIEGAZIONI[Number(k)] && <small>{SPIEGAZIONI[Number(k)]}</small>}</span></label>)}</div>
         <h3>Ritrovamento</h3>
         <div className="campi">
           <label>Data e ora <input type="datetime-local" name="ritrovata_il" defaultValue={perInput(c.ritrovata_il) || ora} required /></label>

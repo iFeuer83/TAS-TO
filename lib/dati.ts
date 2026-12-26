@@ -96,7 +96,7 @@ export const squadreAttive = async (ricercaId: number) => conComponenti(await le
 
 export async function missioni(ricercaId: number): Promise<Missione[]> {
   const [m, s] = await Promise.all([
-    leggi<{ id: number; nome: string }>('SELECT id, tipo || numero nome FROM missioni WHERE ricerca_id = ? ORDER BY numero', [ricercaId]),
+    leggi<{ id: number; nome: string }>('SELECT id, tipo || numero nome FROM missioni WHERE ricerca_id = ? ORDER BY tipo DESC, numero', [ricercaId]),
     leggi<{ id: number; missione_id: number; tipo: string; numero: string; uscita: string | null; rientro: string | null; esito: string | null }>(
       'SELECT id, missione_id, tipo, numero, uscita, rientro, esito FROM squadre WHERE ricerca_id = ? AND missione_id IS NOT NULL ORDER BY COALESCE(uscita, \'9999\'), progressivo', [ricercaId])]);
   return m.map(x => ({ ...x, passaggi: s.filter(y => y.missione_id === x.id).map(y => ({ squadra_id: y.id, squadra: nomeSquadra(y), uscita: y.uscita, rientro: y.rientro, esito: y.esito })) }));
