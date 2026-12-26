@@ -113,3 +113,6 @@ button.primario.lampeggia { background:var(--richiamo); border-color:var(--richi
 @media (prefers-reduced-motion:reduce) { .squadra.attende,button.primario.lampeggia { animation:none; } }
 @media print { .squadra.attende { animation:none; } }
 .squadra.battuta .tappa button.primario { background:#1f8a4c; border-color:#1f8a4c; }
+.riepilogo .spec { white-space:nowrap; }
+@media screen { .riepilogo th,.riepilogo td { padding-left:8px; padding-right:8px; } .riepilogo th.sigla { min-width:120px; } .riepilogo th.capo-squadra { min-width:190px; } .riepilogo th.note-col { min-width:160px; }
+.riepilogo .situazione { width:150px; } .riepilogo .situazione .stato,.riepilogo .situazione button { white-space:nowrap; } main.ampio:has(.riepilogo) { max-width:1800px; } .riepilogo .situazione .stato { font-size:.82rem; padding:3px 7px; } .riepilogo .situazione button { font-size:.82rem; padding:5px 8px; min-height:32px; margin-top:4px; } }
