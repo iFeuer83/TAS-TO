@@ -40,7 +40,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
     <div className="intestazione">
       {dati}
       <div className="contatori solo-schermo">{riquadri.map(([k, titolo, disegno]) => (
-        <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><Icona di={disegno} lato={46} /><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
+        <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><Icona di={disegno} lato={46} /><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre' || k === 'controllare') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
     </div>
     {comandi}
     {sospese.length > 0 && !bloccato && (
