@@ -343,6 +343,20 @@ export async function salvaPresenza(f: FormData): Promise<Esito> {
   aggiorna();
 }
 
+/** Uscita rapida dall'UCL, con l'ora di adesso. */
+export async function faiUscire(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), id = testo(f, 'id'), ora = adesso();
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  const [p] = await leggi<{ nominativo: string; arrivo: string | null }>('SELECT nominativo, arrivo FROM presenze WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', [id, rid]);
+  if (!p) return { errore: 'Risulta già uscito.' };
+  const s = await inSquadra(id!);
+  if (s) return { errore: fuoriCon(p.nominativo, s) };
+  if (p.arrivo && ora < p.arrivo) return { errore: 'L\'ora di arrivo è successiva ad adesso: correggila da Modifica.' };
+  await scrivi([{ sql: 'UPDATE presenze SET partenza = ? WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', args: [ora, id, rid] }, traccia(u, 'uscita rapida', id!, { ora })]);
+  aggiorna();
+}
+
 /** Riporta il nominativo tra quelli in attesa. */
 export async function togliPresenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
