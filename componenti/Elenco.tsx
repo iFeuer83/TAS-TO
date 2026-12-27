@@ -67,9 +67,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
           <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <small className={`solo-schermo ${oltre(r) ? 'oltre' : 'fuori'}`}>{fuori(r) ? `In battuta con ${nomeSquadra(diChi.get(r.id)!)} da ${durata(oreBattuta(diChi.get(r.id)!, adesso))}` : `Pronto con ${nomeSquadra(diChi.get(r.id)!)}`}{fuori(r) && r.partenza && ', ma ha registrato la partenza'}</small>}</td>
           <td>{r.ente}</td><td><span className="spec"><Icona di={r.specializzazione} lato={24} />{r.specializzazione}</span></td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
           <td className="num">{oraBreve(r.arrivo, giorno)}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
-          <td className="solo-schermo">{!bloccato && <div className="azioni-riga">
-            {ucl(r) && <Modulo azione={faiUscire} avviso="" conferma={`Far uscire ${r.nominativo} dall'UCL adesso?`}><input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={r.id} /><button className="esci-ora">Fai uscire ora</button></Modulo>}
-            <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button></div>}</td>
+          <td className="solo-schermo">{!bloccato && <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button>}</td>
         </tr>))}
         {!viste.length && <tr><td colSpan={9} className="vuoto">{righe.length ? 'Nessun nominativo corrisponde al filtro.' : 'Nessun soccorritore in questo turno. Assegna le registrazioni in attesa da Gestione ricerca, oppure aggiungine uno a mano.'}</td></tr>}
       </tbody></table></div>
@@ -91,6 +89,11 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
           </div>
           <button className="primario">Salva</button> <button type="button" onClick={() => setAperta(null)}>Annulla</button>
         </Modulo>
+        {p && ucl(p) && <Modulo azione={faiUscire} fatto={() => setAperta(null)} avviso="" className="lascia-ucl" conferma={`Confermi che ${p.nominativo} lascia l'UCL adesso e torna in sede (fine intervento)?`}>
+          <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={p.id} />
+          <button>Lascia l'UCL ora: fine intervento, rientra in sede</button>
+          <small>Registra la partenza con data e ora di adesso. Non riguarda l'uscita in battuta.</small>
+        </Modulo>}
         {p && <Modulo azione={togliPresenza} fatto={() => setAperta(null)} conferma={`Togliere ${p.nominativo} da questa ricerca? Tornerà tra le registrazioni in attesa.`}>
           <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={p.id} />
           <button className="testo">Togli da questa ricerca</button>
