@@ -36,11 +36,15 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
   const scelta = (nome: string, voci: string[], v?: string | null) => (
     <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
   const riquadri = [['tutti', 'Totale', 'gruppo'], ['presenti', 'All\'UCL', 'ucl'], ['fuori', 'In battuta', 'scarpone'], ['oltre', `In battuta da più di ${ORE_BATTUTA} ore`, 'orologio'], ['partiti', 'Rientrati in sede', 'sede'], ['controllare', 'Da controllare', 'attenzione']] as const;
+  // Chi e' rientrato in sede non conta: la riga serve a sapere su chi si puo' fare conto.
+  const specialita = Object.entries(righe.filter(r => !via(r)).reduce<Record<string, number>>((t, r) => { const k = r.specializzazione ?? 'Non indicata'; t[k] = (t[k] ?? 0) + 1; return t; }, {})).sort(([a], [b]) => a.localeCompare(b, 'it'));
   return (<>
     <div className="intestazione">
       {dati}
       <div className="contatori solo-schermo">{riquadri.map(([k, titolo, disegno]) => (
         <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><Icona di={disegno} lato={46} /><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre' || k === 'controllare') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
+      {specialita.length > 0 && <ul className="specialita solo-schermo" aria-label="Specializzazioni presenti">{specialita.map(([nome, n]) => (
+        <li key={nome}><Icona di={nome} lato={20} />{nome}<strong>{n}</strong></li>))}</ul>}
     </div>
     {comandi}
     {sospese.length > 0 && !bloccato && (
