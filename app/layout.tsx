@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import '@fontsource/space-grotesk/700.css';
 import './globals.css';
 import Rete from '@/componenti/Rete';
 export const metadata: Metadata = { title: 'Gestionale TAS-TO', description: 'Gestionale soccorritori, nucleo TAS Torino' };

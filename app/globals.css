@@ -134,3 +134,4 @@ input.fisso { background:#e9edeb; font-weight:700; }
 .contatori .controllare:not(.zero):not([aria-pressed=true]) { animation:fluo 1.2s ease-in-out infinite; }
 @keyframes fluo { 50% { background:#f4ff2b; } }
 @media (prefers-reduced-motion:reduce) { .contatori .controllare:not(.zero):not([aria-pressed=true]) { animation:none; background:#f4ff2b; } }
+.contatori strong { font-family:'Space Grotesk',system-ui,sans-serif; font-weight:700; }
