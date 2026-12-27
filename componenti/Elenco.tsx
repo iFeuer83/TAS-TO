@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { faiUscire, risolviPartenza, salvaPresenza, togliPresenza } from '@/app/azioni';
 import type { Presenza, Sospesa } from '@/lib/dati';
 import { durata, eFuori, nomeSquadra, oltreLimite, ORE_BATTUTA, oreBattuta, type Squadra } from '@/lib/squadre';
@@ -27,6 +28,14 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
   const [cerca, setCerca] = useState('');
   const [filtro, setFiltro] = useState('tutti');
   const [sigla, setSigla] = useState('');
+  const [ordine, setOrdine] = useState('liberi');
+  const [stampa, setStampa] = useState(false);
+  // La stampa e' il registro ufficiale: resta sempre in ordine di arrivo, come i numeri progressivi.
+  useEffect(() => {
+    const prima = () => flushSync(() => setStampa(true)), dopo = () => setStampa(false);
+    addEventListener('beforeprint', prima); addEventListener('afterprint', dopo);
+    return () => { removeEventListener('beforeprint', prima); removeEventListener('afterprint', dopo); };
+  }, []);
   const specDi = (r: Presenza) => r.specializzazione ?? 'Non indicata';
   // Se la specializzazione scelta non ha piu' nessuno, il suo tasto sparisce e il filtro con lui.
   const scelto = righe.some(r => !via(r) && specDi(r) === sigla) ? sigla : '';
@@ -37,6 +46,9 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
     (filtro === 'tutti' || (filtro === 'presenti' ? ucl(r) : filtro === 'fuori' ? fuori(r) : filtro === 'partiti' ? via(r) : filtro === 'oltre' ? oltre(r) : r.da_controllare)) &&
     (!scelto || (specDi(r) === scelto && (filtro === 'partiti' || !via(r)))) &&
     `${r.nominativo} ${r.cellulare} ${r.ente} ${r.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
+  // Liberi all'UCL, poi assegnati, in battuta e in fondo i rientrati in sede.
+  const gruppo = (r: Presenza) => fuori(r) ? 2 : via(r) ? 3 : diChi.has(r.id) ? 1 : 0;
+  if (!stampa && ordine !== 'arrivo') viste.sort((a, b) => (ordine === 'liberi' ? gruppo(a) - gruppo(b) : 0) || a.nominativo.localeCompare(b.nominativo, 'it'));
   const conta = { tutti: righe.length, presenti: righe.filter(ucl).length, fuori: righe.filter(fuori).length, partiti: righe.filter(via).length, oltre: righe.filter(oltre).length, controllare: righe.filter(r => r.da_controllare).length };
   const scelta = (nome: string, voci: string[], v?: string | null) => (
     <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
@@ -66,6 +78,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
       </section>)}
     <div className="strumenti solo-schermo">
       <input type="search" placeholder="Cerca nominativo, cellulare, ente" aria-label="Cerca" value={cerca} onChange={e => setCerca(e.target.value)} />
+      <select className="ordina" aria-label="Ordina l'elenco" value={ordine} onChange={e => setOrdine(e.target.value)}><option value="liberi">Prima i liberi</option><option value="alfabetico">Alfabetico</option><option value="arrivo">Ordine di arrivo</option></select>
       {!bloccato && <button className="primario" onClick={() => setAperta('nuova')}>Aggiungi soccorritore</button>}
     </div>
     <div className="scorri"><table className="gestionale">
@@ -73,7 +86,9 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
       <tbody>{viste.map(r => (
         <tr key={r.id} className={`${r.da_controllare ? 'controllare' : ''} ${r.partenza ? 'partito' : ''}`}>
           <td className="num">{r.n}</td>
-          <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <small className={`solo-schermo ${oltre(r) ? 'oltre' : 'fuori'}`}>{fuori(r) ? `In battuta con ${nomeSquadra(diChi.get(r.id)!)} da ${durata(oreBattuta(diChi.get(r.id)!, adesso))}` : `Pronto con ${nomeSquadra(diChi.get(r.id)!)}`}{fuori(r) && r.partenza && ', ma ha registrato la partenza'}</small>}</td>
+          <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <span className="solo-schermo impegno">
+            <span className={`targa ${fuori(r) ? (oltre(r) ? 'oltre' : 'battuta') : 'assegnato'}`}>{fuori(r) && <i aria-hidden="true" />}{fuori(r) ? 'In battuta' : 'Assegnato'} · {nomeSquadra(diChi.get(r.id)!)}</span>
+            {fuori(r) && <small>da {durata(oreBattuta(diChi.get(r.id)!, adesso))}{r.partenza && ', ma ha registrato la partenza'}</small>}</span>}</td>
           <td>{r.ente}</td><td><span className="spec"><Icona di={r.specializzazione} lato={24} />{r.specializzazione}</span></td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>
           <td className="num">{oraBreve(r.arrivo, giorno)}</td><td className="num">{oraBreve(r.partenza, giorno)}</td>
           <td className="solo-schermo">{!bloccato && <button onClick={() => setAperta(r)} aria-label={`Modifica ${r.nominativo}`}>Modifica</button>}</td>
