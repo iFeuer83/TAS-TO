@@ -26,25 +26,30 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
   const [aperta, setAperta] = useState<Presenza | 'nuova' | null>(null);
   const [cerca, setCerca] = useState('');
   const [filtro, setFiltro] = useState('tutti');
+  const [sigla, setSigla] = useState('');
+  const specDi = (r: Presenza) => r.specializzazione ?? 'Non indicata';
+  // Se la specializzazione scelta non ha piu' nessuno, il suo tasto sparisce e il filtro con lui.
+  const scelto = righe.some(r => !via(r) && specDi(r) === sigla) ? sigla : '';
   const finestra = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (aperta) finestra.current?.showModal(); else finestra.current?.close(); }, [aperta]);
   const p = aperta && aperta !== 'nuova' ? aperta : null;
   const viste = righe.map((r, i) => ({ ...r, n: i + 1 })).filter(r =>
     (filtro === 'tutti' || (filtro === 'presenti' ? ucl(r) : filtro === 'fuori' ? fuori(r) : filtro === 'partiti' ? via(r) : filtro === 'oltre' ? oltre(r) : r.da_controllare)) &&
+    (!scelto || (specDi(r) === scelto && (filtro === 'partiti' || !via(r)))) &&
     `${r.nominativo} ${r.cellulare} ${r.ente} ${r.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
   const conta = { tutti: righe.length, presenti: righe.filter(ucl).length, fuori: righe.filter(fuori).length, partiti: righe.filter(via).length, oltre: righe.filter(oltre).length, controllare: righe.filter(r => r.da_controllare).length };
   const scelta = (nome: string, voci: string[], v?: string | null) => (
     <select name={nome} defaultValue={v ?? ''} required><option value="">Scegli…</option>{voci.map(x => <option key={x}>{x}</option>)}</select>);
   const riquadri = [['tutti', 'Totale', 'gruppo'], ['presenti', 'All\'UCL', 'ucl'], ['fuori', 'In battuta', 'scarpone'], ['oltre', `In battuta da più di ${ORE_BATTUTA} ore`, 'orologio'], ['partiti', 'Rientrati in sede', 'sede'], ['controllare', 'Da controllare', 'attenzione']] as const;
   // Chi e' rientrato in sede non conta: la riga serve a sapere su chi si puo' fare conto.
-  const specialita = Object.entries(righe.filter(r => !via(r)).reduce<Record<string, number>>((t, r) => { const k = r.specializzazione ?? 'Non indicata'; t[k] = (t[k] ?? 0) + 1; return t; }, {})).sort(([a], [b]) => a.localeCompare(b, 'it'));
+  const specialita = Object.entries(righe.filter(r => !via(r)).reduce<Record<string, number>>((t, r) => { const k = specDi(r); t[k] = (t[k] ?? 0) + 1; return t; }, {})).sort(([a], [b]) => a.localeCompare(b, 'it'));
   return (<>
     <div className="intestazione">
       {dati}
       <div className="contatori solo-schermo">{riquadri.map(([k, titolo, disegno]) => (
         <button key={k} aria-pressed={filtro === k} className={`${k} ${conta[k] ? '' : 'zero'}`} onClick={() => setFiltro(filtro === k ? 'tutti' : k)}><Icona di={disegno} lato={46} /><strong key={conta[k]} className={conta[k] && (k === 'fuori' || k === 'oltre' || k === 'controllare') ? 'pulsa' : ''}>{conta[k]}</strong>{titolo}</button>))}</div>
       {specialita.length > 0 && <ul className="specialita solo-schermo" aria-label="Specializzazioni presenti">{specialita.map(([nome, n]) => (
-        <li key={nome}><Icona di={nome} lato={20} />{nome}<strong>{n}</strong></li>))}</ul>}
+        <li key={nome}><button aria-pressed={scelto === nome} onClick={() => setSigla(scelto === nome ? '' : nome)}><Icona di={nome} lato={20} />{nome}<strong>{n}</strong></button></li>))}</ul>}
     </div>
     {comandi}
     {sospese.length > 0 && !bloccato && (
