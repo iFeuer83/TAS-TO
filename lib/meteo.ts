@@ -59,8 +59,10 @@ export function avvisi(tutte: Ora[], adesso: string): Avviso[] {
   if (max('percepita') >= S.caldo[0]) r.push({ forte: max('percepita') >= S.caldo[1], icona: 'caldo', titolo: 'Caldo', testo: `percepiti fino a ${Math.round(max('percepita'))} °C, ${quando(o => o.percepita >= S.caldo[0])}. Acqua, pause all'ombra e turni più brevi, anche per i cani.` });
   const minima = Math.min(...ore.map(o => o.percepita));
   if (minima <= S.freddo[0]) r.push({ forte: minima <= S.freddo[1], icona: 'freddo', titolo: 'Freddo', testo: `percepiti fino a ${Math.round(minima)} °C, ${quando(o => o.percepita <= S.freddo[0])}. Rischio ipotermia, anche per la persona cercata.` });
-  const vis = Math.min(...ore.map(o => o.visibilita ?? Infinity)), nebbia = (o: Ora) => (o.visibilita ?? Infinity) < S.visibilita[0] || o.codice === 45 || o.codice === 48;
-  if (ore.some(nebbia)) r.push({ forte: vis < S.visibilita[1], icona: 'nebbia', titolo: 'Scarsa visibilità', testo: `${quando(nebbia)}${vis < Infinity ? `, fino a ${Math.round(vis / 10) * 10} m` : ''}.` });
+  const vis = Math.min(...ore.map(o => o.visibilita ?? Infinity)), nebbia = (o: Ora) => (o.visibilita ?? Infinity) < S.visibilita[0]
+    // Il codice "nebbia" da solo non basta se la visibilita' prevista e' buona: a volte i due dati si contraddicono.
+    || ((o.codice === 45 || o.codice === 48) && (o.visibilita ?? 0) < 5000);
+  if (ore.some(nebbia)) r.push({ forte: vis < S.visibilita[1], icona: 'nebbia', titolo: 'Scarsa visibilità', testo: `${quando(nebbia)}${vis < Infinity ? `, minima prevista ${Math.round(vis / 10) * 10} m` : ''}.` });
   return r.sort((a, b) => Number(b.forte) - Number(a.forte));
 }
 export const daOra = (ore: Ora[], adesso: string) => ore.filter(o => o.t >= `${adesso.slice(0, 13)}:00`);
