@@ -1,20 +1,37 @@
 import Aggiorna from '@/componenti/Aggiorna';
 import Icona from '@/componenti/Icona';
+import Link from 'next/link';
+import Mappa from '@/componenti/Mappa';
 import Intestazione from '@/componenti/Intestazione';
 import SceltaTurno from '@/componenti/SceltaTurno';
 import { Stato, Tappa } from '@/componenti/Squadre';
 import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
 import { squadre } from '@/lib/dati';
+import { luogo } from '@/lib/luogo';
 import { contesto } from '@/lib/pagina';
+import { localizzazione, posizioni } from '@/lib/posizioni';
 import { nomeGps, nomeSquadra, oltreLimite, TAPPE } from '@/lib/squadre';
 import { adesso, dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const tutte = await squadre(t, turni), ora = adesso();
+  const conMappa = await localizzazione() && r.stato === 'aperta';
+  const collegati = conMappa ? (await posizioni(r.id)).collegati : [];
+  // Un punto per squadra non rientrata: la posizione piu' recente tra i suoi componenti.
+  const punti = tutte.filter(s => !s.rientro).flatMap(s => {
+    const x = collegati.filter(c => c.lat !== null && s.componenti.some(m => m.presenza_id === c.id)).sort((a, b) => a.minuti! - b.minuti!)[0];
+    return x ? [{ id: String(s.id), nome: nomeSquadra(s), squadra: '', lat: x.lat!, lon: x.lon!, vecchia: !x.inDiretta || x.minuti! > 15 }] : [];
+  });
+  const p = luogo(r);
   return (<><Testata utente={utente} ricerca={r} attiva="riepilogo" turno={scelto} /><Aggiorna /><main className="ampio">
-    <div className="intestazione"><Intestazione titolo="Riepilogo squadre" r={r} t={t} /></div>
+    <div className="testa-riepilogo">
+      <div className="intestazione"><Intestazione titolo="Riepilogo squadre" r={r} t={t} /></div>
+      {conMappa && <Link href={`/ricerca/${r.id}/mappa`} className="anteprima solo-schermo" aria-label="Apri la pagina Posizioni">
+        <Mappa piccola punti={punti} segni={[]} percorsi={[]} centro={p ? [p.lat, p.lon] : null} />
+        <span>{punti.length ? `${punti.length === 1 ? '1 squadra' : `${punti.length} squadre`} sulla mappa` : 'Nessuna squadra con posizione'} · apri ›</span></Link>}
+    </div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/riepilogo`} />
     <p className="solo-schermo"><Stampa /></p>
     <div className="scorri"><table className="gestionale riepilogo">

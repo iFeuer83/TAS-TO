@@ -10,7 +10,7 @@ export type Percorso = { id: string; nome: string; tratti: [number, number, numb
 const COLORI = ['#1f6fd1', '#1f8a4c', '#8e44ad', '#d2691e', '#0f8b8d', '#b5367a', '#5d6d1e', '#3b3f98'];
 const SEGNI: Record<string, string> = { SOS: '#ff0000', Reperto: '#ffb300', 'Punto di interesse': '#00a3e0' };
 
-export default function Mappa({ punti, segni, percorsi, centro }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null }) {
+export default function Mappa({ punti, segni, percorsi, centro, piccola }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean }) {
   const dove = useRef<HTMLDivElement>(null);
   const stato = useRef<{ mappa: Cartina; strato: LayerGroup; inquadrata: boolean } | null>(null);
   const [conTracce, setTracce] = useState(true);
@@ -19,7 +19,8 @@ export default function Mappa({ punti, segni, percorsi, centro }: { punti: Punto
     import('leaflet').then(L => {
       if (via || !dove.current) return;
       if (!stato.current) {
-        const mappa = L.map(dove.current).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
+        // L'anteprima non si trascina: un tocco porta alla pagina Posizioni.
+        const mappa = L.map(dove.current, piccola ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false } : {}).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mappa);
         stato.current = { mappa, strato: L.layerGroup().addTo(mappa), inquadrata: false };
       }
@@ -32,11 +33,13 @@ export default function Mappa({ punti, segni, percorsi, centro }: { punti: Punto
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       const tutti = [...punti, ...segni].map(p => [p.lat, p.lon] as [number, number]);
-      if (!s.inquadrata && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
+      if (piccola) s.mappa.invalidateSize();
+      if ((piccola || !s.inquadrata) && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
     });
     return () => { via = true; };
-  }, [punti, segni, percorsi, centro, conTracce]);
+  }, [punti, segni, percorsi, centro, conTracce, piccola]);
   useEffect(() => () => { stato.current?.mappa.remove(); stato.current = null; }, []);
+  if (piccola) return <div ref={dove} className="cartina-piccola" />;
   return (<>
     <label className="mostra-tracce"><input type="checkbox" checked={conTracce} onChange={e => setTracce(e.target.checked)} /> Mostra i percorsi</label>
     <div ref={dove} className="cartina" /></>);
