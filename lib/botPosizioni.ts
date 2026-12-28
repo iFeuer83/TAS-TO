@@ -10,7 +10,7 @@ export type Messaggio = {
   chat: { id: number; type: string }; from?: { id: number }; date?: number; edit_date?: number; text?: string; caption?: string;
   contact?: { phone_number: string; user_id?: number };
   location?: { latitude: number; longitude: number; live_period?: number; horizontal_accuracy?: number };
-  photo?: { file_id: string }[];
+  photo?: { file_id: string }[]; document?: { file_id: string; mime_type?: string };
 };
 type Chat = Posizione & { avvisato: number; stato: string | null };
 
@@ -48,6 +48,17 @@ async function alCronologico(sid: number) {
   await scrivi([e
     ? { sql: 'UPDATE cronologico SET evento = ?, coordinate1 = ? WHERE id = ?', args: [evento, dove, e.id] }
     : { sql: 'INSERT INTO cronologico (ricerca_id, origine, quando, chi, evento, coordinate1, inserita_da, inserita_il, importante) VALUES (?,?,?,?,?,?,?,?,1)', args: [s.ricerca_id, origine, s.quando, s.nominativo, evento, dove, 'bot Telegram', adesso()] }]);
+}
+
+const SCELTA = tastiera([['Reperto', 'Punto di interesse'], [TASTI.annulla]]);
+const DETTAGLI = tastiera([[manda('📍 Invia il punto')], [TASTI.fine]]);
+
+async function aggiungi(id: number, foto?: string, testo?: string) {
+  await scrivi([
+    ...(foto ? [{ sql: 'UPDATE segnalazioni SET foto = ? WHERE id = ?', args: [foto, id] }] : []),
+    ...(testo ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [testo, id] }] : [])
+  ]);
+  await alCronologico(id);
 }
 
 async function nuova(p: Presente, tipo: string, lat: number | null, lon: number | null) {
@@ -89,17 +100,16 @@ export async function gestisci(m: Messaggio, modificato: boolean) {
   const l = m.location;
   if (l) {
     // Punto inviato con il pulsante: non e' la diretta, che ha live_period o arriva come modifica.
-    if (!l.live_period && !modificato && (aperta === 'punto' || aperta === 'sos')) {
+    if (!l.live_period && !modificato && (aperta === 'dettagli' || aperta === 'sos')) {
+      const id = Number(dettaglio);
+      await scrivi([{ sql: 'UPDATE segnalazioni SET lat = ?, lon = ? WHERE id = ?', args: [l.latitude, l.longitude, id] }]);
+      await alCronologico(id);
       if (aperta === 'sos') {
-        await scrivi([{ sql: 'UPDATE segnalazioni SET lat = ?, lon = ? WHERE id = ?', args: [l.latitude, l.longitude, Number(dettaglio)] }]);
-        await alCronologico(Number(dettaglio));
         await alGruppo(p, `🆘 Posizione dell'SOS di ${p.nominativo}:\n${mappa(punto(l.latitude, l.longitude))}`);
         await stato(chat, null);
         return void await rispondi(chat, `Posizione inviata. ${AIUTO}`);
       }
-      const { sid } = await nuova(p, dettaglio, l.latitude, l.longitude);
-      await stato(chat, `dettagli:${sid}`);
-      return void await rispondi(chat, `✅ ${dettaglio} registrato. Se vuoi invia ora una foto e due righe di descrizione, poi tocca "${TASTI.fine}".`, tastiera([[TASTI.fine]]));
+      return void await rispondi(chat, `📍 Punto registrato. Aggiungi foto o descrizione, oppure tocca "${TASTI.fine}".`, DETTAGLI);
     }
     const diretta = !!l.live_period;
     const secondi = m.edit_date ?? m.date ?? Math.floor(Date.now() / 1000);
@@ -113,14 +123,17 @@ export async function gestisci(m: Messaggio, modificato: boolean) {
   }
   if (modificato) return;
 
-  if (aperta === 'dettagli' && (m.photo || (testo && !Object.values(TASTI).includes(testo)))) {
-    const id = Number(dettaglio), scritto = testo ?? m.caption?.trim();
-    await scrivi([
-      ...(m.photo ? [{ sql: 'UPDATE segnalazioni SET foto = ? WHERE id = ?', args: [m.photo[m.photo.length - 1].file_id, id] }] : []),
-      ...(scritto ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [scritto, id] }] : [])
-    ]);
-    await alCronologico(id);
-    return void await rispondi(chat, `Aggiunto. Invia altro oppure tocca "${TASTI.fine}".`, tastiera([[TASTI.fine]]));
+  const immagine = m.photo?.[m.photo.length - 1].file_id ?? (m.document?.mime_type?.startsWith('image/') ? m.document.file_id : undefined);
+  const scritto = testo && !Object.values(TASTI).includes(testo) ? testo : m.caption?.trim();
+  if (aperta === 'dettagli' && (immagine || scritto)) {
+    const id = Number(dettaglio);
+    await aggiungi(id, immagine, scritto);
+    return void await rispondi(chat, `${immagine ? '📷 Foto ricevuta' : 'Descrizione aggiunta'}. Invia altro oppure tocca "${TASTI.fine}".`, DETTAGLI);
+  }
+  // Una foto mandata senza aver scelto prima il tipo non si perde: la si tiene da parte e si chiede cos'e'.
+  if (immagine) {
+    await stato(chat, `scelta:${immagine}`);
+    return void await rispondi(chat, 'Foto ricevuta. Cosa stai segnalando?', SCELTA);
   }
   if (testo === TASTI.sos) {
     await stato(chat, 'conferma');
@@ -135,11 +148,15 @@ export async function gestisci(m: Messaggio, modificato: boolean) {
   }
   if (testo === TASTI.segnala) {
     await stato(chat, 'scelta');
-    return void await rispondi(chat, 'Cosa vuoi segnalare?', tastiera([['Reperto', 'Punto di interesse'], [TASTI.annulla]]));
+    return void await rispondi(chat, 'Cosa vuoi segnalare?', SCELTA);
   }
   if (aperta === 'scelta' && (testo === 'Reperto' || testo === 'Punto di interesse')) {
-    await stato(chat, `punto:${testo}`);
-    return void await rispondi(chat, 'Quando sei sul punto tocca il pulsante qui sotto.', tastiera([[manda('📍 Invia il punto')], [TASTI.annulla]]));
+    // Si registra subito, con l'ultima posizione in diretta se c'e': foto, testo e punto arrivano in qualunque ordine.
+    const diretta = c.in_diretta && c.lat !== null;
+    const { sid } = await nuova(p, testo, diretta ? c.lat : null, diretta ? c.lon : null);
+    if (dettaglio) await aggiungi(sid, dettaglio);
+    await stato(chat, `dettagli:${sid}`);
+    return void await rispondi(chat, `✅ ${testo} registrato${diretta ? ' dove ti trovi ora' : ''}.\n${diretta ? 'Se il punto è un altro, tocca' : 'Tocca'} "📍 Invia il punto". Puoi mandare foto e due righe di descrizione, poi "${TASTI.fine}".`, DETTAGLI);
   }
   await stato(chat, null);
   await rispondi(chat, testo === TASTI.attiva ? ATTIVA : testo === TASTI.ferma ? FERMA

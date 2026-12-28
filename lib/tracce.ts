@@ -1,8 +1,8 @@
 import 'server-only';
 import { leggi } from './db';
 
-export type Segnalazione = { id: number; nominativo: string; squadra: string | null; tipo: string; quando: string; lat: number | null; lon: number | null; testo: string | null; foto: string | null; presa_da: string | null };
-export const segnalazioni = (id: number) => leggi<Segnalazione>('SELECT id, nominativo, squadra, tipo, quando, lat, lon, testo, foto, presa_da FROM segnalazioni WHERE ricerca_id = ? ORDER BY id DESC', [id]);
+export type Segnalazione = { id: number; presenza_id: string; nominativo: string; squadra: string | null; tipo: string; quando: string; lat: number | null; lon: number | null; testo: string | null; foto: string | null; presa_da: string | null };
+export const segnalazioni = (id: number) => leggi<Segnalazione>('SELECT id, presenza_id, nominativo, squadra, tipo, quando, lat, lon, testo, foto, presa_da FROM segnalazioni WHERE ricerca_id = ? ORDER BY id DESC', [id]);
 
 export type Traccia = { id: string; nome: string; tratti: [number, number, number][][] };
 /** Percorsi per persona; una pausa di oltre 10 minuti apre un nuovo tratto, per non disegnare linee inventate. */

@@ -25,7 +25,10 @@ export default async function PaginaMappa({ params }: { params: Promise<{ id: st
     <h1>Posizioni <small>{punti.length} sulla mappa</small></h1>
     <Mappa punti={punti} segni={segni} percorsi={percorsi} centro={p ? [p.lat, p.lon] : null} />
     <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti . Giallo: reperto. Azzurro: punto di interesse. Rosso grande: SOS.</p>
-    <p className="solo-schermo"><a className="bottone" href={`/ricerca/${r.id}/tracce?formato=gpx`}>Scarica GPX</a> <a className="bottone" href={`/ricerca/${r.id}/tracce?formato=kml`}>Scarica KML</a></p>
+    {percorsi.length > 0 && <section className="scheda"><h2>Percorsi ({percorsi.length})</h2><ul className="percorsi">{percorsi.map(t => {
+      const url = `/ricerca/${r.id}/tracce?persona=${encodeURIComponent(t.id)}&formato=`;
+      return <li key={t.id}><span><strong>{t.nome}</strong>{squadra.get(t.id) && ` · ${squadra.get(t.id)}`}</span><span><a className="bottone" href={`${url}gpx`}>GPX</a> <a className="bottone" href={`${url}kml`}>KML</a></span></li>;
+    })}</ul></section>}
     {segnalate.length > 0 && <section className="scheda"><h2>Segnalazioni ({segnalate.length})</h2><ul>{segnalate.map(s => <li key={s.id}>
       <strong>{s.tipo}</strong> ore {s.quando.slice(11)} · {s.nominativo}{s.squadra && ` (${s.squadra})`}{s.testo && ` — ${s.testo}`}
       {s.lat === null ? ' · senza posizione' : <> · <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Google Maps</a></>}
