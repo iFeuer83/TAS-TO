@@ -51,7 +51,8 @@ async function alCronologico(sid: number) {
 }
 
 const SCELTA = tastiera([['Reperto', 'Punto di interesse'], [TASTI.annulla], [TASTI.sos]]);
-const DETTAGLI = tastiera([[manda('📍 Invia il punto'), TASTI.fine], [TASTI.segnala], [TASTI.sos]]);
+const CAMBIA = '🔁 Cambia Reperto / Punto';
+const DETTAGLI = tastiera([[manda('📍 Invia il punto'), TASTI.fine], [CAMBIA, TASTI.segnala], [TASTI.sos]]);
 
 async function aggiungi(id: number, foto?: string, testo?: string) {
   await scrivi([
@@ -140,17 +141,27 @@ async function gestisci(m: Messaggio, modificato: boolean) {
   }
   if (modificato) return;
 
+  async function registra(foto: string | undefined, tipo: string, descrizione?: string) {
+    // Si parte dall'ultima posizione in diretta, se c'e': foto, testo e punto arrivano in qualunque ordine.
+    const diretta = c.in_diretta && c.lat !== null;
+    const { sid } = await nuova(p!, tipo, diretta ? c.lat : null, diretta ? c.lon : null);
+    if (foto || descrizione) await aggiungi(sid, foto, descrizione);
+    await stato(chat, `dettagli:${sid}`);
+    await rispondi(chat, `✅ ${tipo} registrato${foto ? ' con la foto' : ''}${diretta ? ' dove ti trovi ora' : ''}.\n${diretta ? 'Se il punto è un altro, tocca' : 'Tocca'} "📍 Invia il punto". Puoi mandare altre foto e una descrizione, poi "${TASTI.fine}".`, DETTAGLI);
+  }
   const immagine = m.photo?.[m.photo.length - 1].file_id ?? (m.document?.mime_type?.startsWith('image/') ? m.document.file_id : undefined);
-  const scritto = testo && !Object.values(TASTI).includes(testo) ? testo : m.caption?.trim();
-  if (aperta === 'dettagli' && (immagine || scritto)) {
+  const scritto = testo && !Object.values(TASTI).includes(testo) && testo !== CAMBIA ? testo : m.caption?.trim();
+  if (aperta === 'dettagli' && (immagine || (scritto && !/^(reperto|punto( di interesse)?)$/i.test(scritto)))) {
     const id = Number(dettaglio);
     await aggiungi(id, immagine, scritto);
     return void await rispondi(chat, `${immagine ? '📷 Foto aggiunta' : 'Descrizione aggiunta'} alla segnalazione in corso.\nPer un altro reperto o punto tocca "${TASTI.segnala}". Se hai finito, "${TASTI.fine}".`, DETTAGLI);
   }
-  // Una foto mandata senza aver scelto prima il tipo non si perde: la si tiene da parte e si chiede cos'e'.
-  if (immagine) {
-    await stato(chat, `scelta:${immagine}`);
-    return void await rispondi(chat, 'Foto ricevuta. Cosa stai segnalando?', SCELTA);
+  // Una foto si registra sempre subito, anche se non si e' scelto nulla: il tipo si cambia dopo.
+  if (immagine) return void await registra(immagine, /punto/i.test(scritto ?? '') ? 'Punto di interesse' : 'Reperto', scritto);
+  if (testo === CAMBIA && aperta === 'dettagli') {
+    await scrivi([{ sql: "UPDATE segnalazioni SET tipo = CASE tipo WHEN 'Reperto' THEN 'Punto di interesse' WHEN 'Punto di interesse' THEN 'Reperto' ELSE tipo END WHERE id = ?", args: [Number(dettaglio)] }]);
+    await alCronologico(Number(dettaglio));
+    return void await rispondi(chat, 'Tipo cambiato.', DETTAGLI);
   }
   if (testo === TASTI.sos) {
     await stato(chat, 'conferma');
@@ -167,13 +178,10 @@ async function gestisci(m: Messaggio, modificato: boolean) {
     await stato(chat, 'scelta');
     return void await rispondi(chat, 'Cosa vuoi segnalare?', SCELTA);
   }
-  if (aperta === 'scelta' && (testo === 'Reperto' || testo === 'Punto di interesse')) {
-    // Si registra subito, con l'ultima posizione in diretta se c'e': foto, testo e punto arrivano in qualunque ordine.
-    const diretta = c.in_diretta && c.lat !== null;
-    const { sid } = await nuova(p, testo, diretta ? c.lat : null, diretta ? c.lon : null);
-    if (dettaglio) await aggiungi(sid, dettaglio);
-    await stato(chat, `dettagli:${sid}`);
-    return void await rispondi(chat, `✅ ${testo} registrato${diretta ? ' dove ti trovi ora' : ''}.\n${diretta ? 'Se il punto è un altro, tocca' : 'Tocca'} "📍 Invia il punto". Puoi mandare foto e due righe di descrizione, poi "${TASTI.fine}".`, DETTAGLI);
+  // Dopo "Reperto o punto di interesse" va bene anche scrivere: un testo qualsiasi diventa la descrizione.
+  if (aperta === 'scelta' && scritto) {
+    const tipo = /punto/i.test(scritto) ? 'Punto di interesse' : 'Reperto';
+    return void await registra(undefined, tipo, /^(reperto|punto( di interesse)?)$/i.test(scritto) ? undefined : scritto);
   }
   await stato(chat, null);
   await rispondi(chat, testo === TASTI.attiva ? ATTIVA : testo === TASTI.ferma ? FERMA

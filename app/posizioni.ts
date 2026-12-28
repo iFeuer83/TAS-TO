@@ -42,3 +42,22 @@ export async function prendiSos(f: FormData): Promise<{ errore?: string } | void
   await scrivi([{ sql: 'UPDATE segnalazioni SET presa_da = ?, presa_il = ? WHERE id = ? AND presa_il IS NULL', args: [u.nome, adesso(), Number(f.get('id'))] }]);
   revalidatePath('/', 'layout');
 }
+
+const SOLO_PUNTI = "tipo IN ('Reperto','Punto di interesse')";
+
+/** Pulizia riservata all'admin: una segnalazione (o le sue foto), oppure tutto cio' che riguarda una ricerca. Gli SOS restano. */
+export async function pulisciSegnalazioni(f: FormData): Promise<{ errore?: string } | void> {
+  const u = await richiediUtente(true);
+  const cosa = String(f.get('cosa')), id = Number(f.get('id')) || 0, rid = Number(f.get('ricerca_id')) || 0;
+  const quali = id ? `id = ${id} AND ${SOLO_PUNTI}` : `ricerca_id = ${rid} AND ${SOLO_PUNTI}`;
+  if (cosa === 'foto') await scrivi([
+    { sql: `UPDATE cronologico SET evento = REPLACE(evento, ' (con foto)', '') WHERE origine IN (SELECT 'segnalazione:' || id FROM segnalazioni WHERE ${quali})`, args: [] },
+    { sql: `UPDATE segnalazioni SET foto = NULL WHERE ${quali}`, args: [] }]);
+  else if (cosa === 'punti') await scrivi([
+    { sql: `UPDATE cronologico SET annullata = 1 WHERE origine IN (SELECT 'segnalazione:' || id FROM segnalazioni WHERE ${quali})`, args: [] },
+    { sql: `DELETE FROM segnalazioni WHERE ${quali}`, args: [] }]);
+  else if (cosa === 'percorsi' && rid) await scrivi([{ sql: 'DELETE FROM tracce WHERE ricerca_id = ?', args: [rid] }]);
+  else return { errore: 'Operazione non riconosciuta.' };
+  console.log('pulizia segnalazioni', u.nome, cosa, id || rid);
+  revalidatePath('/', 'layout');
+}
