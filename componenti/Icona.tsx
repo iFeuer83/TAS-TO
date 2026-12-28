@@ -54,6 +54,32 @@ export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: nu
   const d = DISEGNI[di] ?? DISEGNI[VOCI[di.toUpperCase().replace(/ VVF$/, '')]];
   return d ? <svg className="icona" viewBox="0 0 48 48" width={lato} height={lato} aria-hidden="true">{d}</svg> : null;
 }
+/** Figura intera: piedi nel punto (x, y). */
+function Figura({ x, y, tuta, casco, scala = 1, children }: { x: number; y: number; tuta: string; casco: string; scala?: number; children?: ReactNode }) {
+  return <g transform={`translate(${x} ${y}) scale(${scala})`}>
+    <path d="M-6-22L-8 0M6-22L8 0" {...linea(N, 7)} /><path d="M-11 1h7M4 1h7" {...linea(N, 4)} />
+    <path d="M-10-44q10-5 20 0l-1 23h-18z" fill={tuta} /><path d="M-10-29h20" {...linea(G, 3)} /><path d="M-9-42l-6 17M9-42l6 17" {...linea(tuta, 5)} />
+    <circle cy="-52" r="7.5" fill={P} /><path d="M-9-53a9 9 0 0 1 18 0z" fill={casco} />{children}
+  </g>;
+}
+/** Un operatore per specialita', piu' il disperso che chiede aiuto. */
+function Squadra() {
+  return <>
+    <path d="M150 196q40-14 90-4t80 14q-60 12-120 6t-50-16z" fill="#8fc8dd" />
+    <g transform="translate(176 164)"><svg width="62" height="62" viewBox="0 0 48 48">{DISEGNI.gommone}</svg></g>
+    <Figura x={275} y={204} tuta={N} casco={N}><path d="M-8-55h16v7H-8z" fill={C} stroke={N} strokeWidth="1.5" /><path d="M13-42v17" {...linea(A, 6)} /><path d="M-8 1h-8M8 1h8" {...linea(A, 4)} /></Figura>
+    <Figura x={350} y={188} tuta="#2b5d8c" casco={W}><path d="M15-25v-45M9-62l6-8 6 8" {...linea(N, 2)} /><circle cx="15" cy="-72" r="3" fill={R} /></Figura>
+    <Figura x={436} y={212} tuta={V} casco={R}><path d="M-19-31l12-4 14 4 12-4v18l-12 4-14-4-12 4z" fill="#f4ead2" stroke={N} strokeWidth="1.5" /><path d="M-13-24q9 8 17-2t9 3" {...linea(R, 2)} /></Figura>
+    <Figura x={758} y={203} tuta={A} casco={R}><path d="M15-25q14 2 22 14" {...linea(N, 1.5)} /></Figura>
+    <Figura x={840} y={196} tuta="#2b5d8c" casco={N}><rect x="-12" y="-30" width="24" height="10" rx="3" fill={N} /><path d="M-8-30l-4-9M8-30l4-9" {...linea(N, 1.5)} /></Figura>
+    <path d="M953 60L938 196" {...linea(N, 2)} />
+    <g transform="rotate(8 944 140)"><Figura x={944} y={140} tuta={R} casco={W}><path d="M-10-34L0-27l10-7" {...linea(N, 2.5)} /><circle cy="-27" r="3" {...linea(S, 2)} /></Figura></g>
+    <path d="M706 118q22-7 48 0l-6 9h-36z" fill="#7d8f97" />
+    <Figura x={730} y={118} tuta="#7a4fa3" casco="#5b3a24" scala={0.85}><path d="M-9-42l-12-20M9-42l12-20" {...linea("#7a4fa3", 5)} /><circle cx="-21" cy="-63" r="3.5" fill={P} /><circle cx="21" cy="-63" r="3.5" fill={P} /><circle cy="-49" r="2.2" fill={N} /></Figura>
+    <path d="M714 27h62a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-38l-7 9-1-9h-16a6 6 0 0 1-6-6V33a6 6 0 0 1 6-6z" fill={W} stroke={R} strokeWidth="2.5" />
+    <text x="745" y="46" textAnchor="middle" fontSize="18" fontWeight="800" fontFamily="Arial,sans-serif" fill={R}>AIUTO!</text>
+  </>;
+}
 /** Paesaggio con l'UCL al campo base. */
 export function Scena({ senzaVoli = false }: { senzaVoli?: boolean }) {
   const posa = (di: string, x: number, y: number, l: number) => <svg x={x} y={y} width={l} height={l} viewBox="0 0 48 48">{DISEGNI[di]}</svg>;
@@ -63,6 +89,6 @@ export function Scena({ senzaVoli = false }: { senzaVoli?: boolean }) {
     <path d="M0 170q150-60 320-10t330-10 300 5 250-25v90H0z" fill="#6f9a7d" />
     <g fill="#37644a">{[60, 95, 128, 700, 735, 1080, 1115, 1148].map((x, i) => <path key={x} d={`M${x} ${178 - (i % 3) * 5}l-15 0 11-20h-7l11-20 11 20h-7l11 20z`} />)}</g>
     <path d="M0 200q300-30 600-8t600-8v36H0z" fill="#3f6b4d" />
-    {posa('ucl', 455, 88, 118)}{posa('soccorritore', 610, 137, 58)}{posa('cane', 672, 152, 42)}{!senzaVoli && <>{posa('drone', 800, 34, 62)}{posa('elicottero', 215, 28, 66)}</>}
+    {senzaVoli && <Squadra />}{posa('ucl', 455, 88, 118)}{posa('soccorritore', 610, 137, 58)}{posa('cane', 672, 152, 42)}{!senzaVoli && <>{posa('drone', 800, 34, 62)}{posa('elicottero', 215, 28, 66)}</>}
   </svg>;
 }

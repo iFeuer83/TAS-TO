@@ -149,3 +149,4 @@ body:has(.login) { height:100dvh; background:linear-gradient(var(--carta) 25%, #
 .volo { position:absolute; z-index:1; top:8px; } .volo.sinistra { left:9%; } .volo.destra { right:9%; }
 .cielo { flex:0 0 auto; height:max(230px,19vw); }
 @media (max-height:820px) and (min-width:700px) { .login img { width:96px; height:96px; } .login h1 { margin-top:6px; font-size:1.6rem; } .login .nome p { margin:4px 0 10px; } .login label { margin-bottom:8px; } .login { padding-bottom:0; } }
+@media (max-width:700px) { .volo { top:-34px; } }
