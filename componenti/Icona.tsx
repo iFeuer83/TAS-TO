@@ -55,10 +55,10 @@ export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: nu
   return d ? <svg className="icona" viewBox="0 0 48 48" width={lato} height={lato} aria-hidden="true">{d}</svg> : null;
 }
 /** Figura intera: piedi nel punto (x, y). */
-function Figura({ x, y, tuta, casco, scala = 1, children }: { x: number; y: number; tuta: string; casco: string; scala?: number; children?: ReactNode }) {
+function Figura({ x, y, tuta, casco, scala = 1, mani = false, children }: { x: number; y: number; tuta: string; casco: string; scala?: number; mani?: boolean; children?: ReactNode }) {
   return <g transform={`translate(${x} ${y}) scale(${scala})`}>
     <path d="M-6-22L-8 0M6-22L8 0" {...linea(N, 7)} /><path d="M-11 1h7M4 1h7" {...linea(N, 4)} />
-    <path d="M-10-44q10-5 20 0l-1 23h-18z" fill={tuta} /><path d="M-10-29h20" {...linea(G, 3)} /><path d="M-9-42l-6 17M9-42l6 17" {...linea(tuta, 5)} />
+    <path d="M-10-44q10-5 20 0l-1 23h-18z" fill={tuta} /><path d="M-10-29h20" {...linea(tuta === G ? N : G, 3)} />{!mani && <path d="M-9-42l-6 17M9-42l6 17" {...linea(tuta, 5)} />}
     <circle cy="-52" r="7.5" fill={P} /><path d="M-9-53a9 9 0 0 1 18 0z" fill={casco} />{children}
   </g>;
 }
@@ -69,7 +69,11 @@ function Squadra() {
     <g transform="translate(176 164)"><svg width="62" height="62" viewBox="0 0 48 48">{DISEGNI.gommone}</svg></g>
     <Figura x={275} y={204} tuta={N} casco={N}><path d="M-8-55h16v7H-8z" fill={C} stroke={N} strokeWidth="1.5" /><path d="M13-42v17" {...linea(A, 6)} /><path d="M-8 1h-8M8 1h8" {...linea(A, 4)} /></Figura>
     <Figura x={436} y={212} tuta={V} casco={R}><path d="M-19-31l12-4 14 4 12-4v18l-12 4-14-4-12 4z" fill="#f4ead2" stroke={N} strokeWidth="1.5" /><path d="M-13-24q9 8 17-2t9 3" {...linea(R, 2)} /></Figura>
-    <Figura x={840} y={196} tuta="#2b5d8c" casco={N}><rect x="-12" y="-30" width="24" height="10" rx="3" fill={N} /><path d="M-8-30l-4-9M8-30l4-9" {...linea(N, 1.5)} /></Figura>
+    <Figura x={836} y={196} tuta={G} casco={N} scala={1.1} mani>
+      <path d="M-9-42l-6 17M9-42L17-32 25-30" {...linea('#d9a400', 5)} />
+      <path d="M21-37l-3-12M35-37l3-12" {...linea(N, 1.8)} /><rect x="17" y="-38" width="22" height="13" rx="4" fill="#5f6b74" stroke={N} strokeWidth="1.5" />
+      <rect x="23" y="-35" width="10" height="6" rx="1" fill={C} /><circle cx="20.5" cy="-32" r="1.6" fill={R} /><circle cx="35.5" cy="-32" r="1.6" fill={R} /><circle cx="25" cy="-28" r="3.3" fill={P} />
+    </Figura>
     <Figura x={930} y={201} tuta={R} casco={W}><path d="M-9-28h18M-6-28l-3 8M6-28l3 8" {...linea(N, 2.5)} />{[0, 3.5, 7].map(d => <ellipse key={d} cx={1 - d / 3} cy={-33} rx={8 + d / 2} ry={13 + d / 2} transform="rotate(38 0 -33)" {...linea(d === 3.5 ? '#c98a00' : G, 2.5)} />)}<circle cx="9" cy="-25" r="3" {...linea(S, 2)} /></Figura>
     <path d="M706 118q22-7 48 0l-6 9h-36z" fill="#7d8f97" />
     <Figura x={730} y={118} tuta="#7a4fa3" casco="#5b3a24" scala={0.85}><path d="M-9-42l-12-20M9-42l12-20" {...linea("#7a4fa3", 5)} /><circle cx="-21" cy="-63" r="3.5" fill={P} /><circle cx="21" cy="-63" r="3.5" fill={P} /><circle cy="-49" r="2.2" fill={N} /></Figura>
