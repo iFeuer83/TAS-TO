@@ -1,4 +1,4 @@
-import { gestisci, type Messaggio } from '@/lib/botPosizioni';
+import { ricevi, type Messaggio } from '@/lib/botPosizioni';
 import { localizzazione, segreto } from '@/lib/posizioni';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   if (await localizzazione()) {
     const a = await req.json() as { message?: Messaggio; edited_message?: Messaggio };
     const m = a.message ?? a.edited_message;
-    if (m) await gestisci(m, !a.message);
+    if (m) await ricevi(m, !a.message);
   }
   return new Response('ok');
 }

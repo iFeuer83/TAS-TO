@@ -32,7 +32,7 @@ export default async function PaginaMappa({ params }: { params: Promise<{ id: st
     {segnalate.length > 0 && <section className="scheda"><h2>Segnalazioni ({segnalate.length})</h2><ul>{segnalate.map(s => <li key={s.id}>
       <strong>{s.tipo}</strong> ore {s.quando.slice(11)} · {s.nominativo}{s.squadra && ` (${s.squadra})`}{s.testo && ` — ${s.testo}`}
       {s.lat === null ? ' · senza posizione' : <> · <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Google Maps</a></>}
-      {s.foto && <> · <a href={`/ricerca/${r.id}/foto/${s.id}`} target="_blank" rel="noreferrer">Foto</a></>}
+      {s.foto?.split(' ').map((_, n, tutte) => <span key={n}> · <a href={`/ricerca/${r.id}/foto/${s.id}?n=${n}`} target="_blank" rel="noreferrer">Foto{tutte.length > 1 && ` ${n + 1}`}</a></span>)}
       {s.tipo === 'SOS' && (s.presa_da ? ` · preso in carico da ${s.presa_da}` : ' · DA PRENDERE IN CARICO')}</li>)}</ul></section>}
     <section className="scheda"><h2>Collegati ({collegati.length})</h2>
       {!collegati.length && <p className="nota">Nessuno ha ancora collegato Telegram.</p>}

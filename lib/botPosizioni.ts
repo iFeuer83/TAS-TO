@@ -50,12 +50,12 @@ async function alCronologico(sid: number) {
     : { sql: 'INSERT INTO cronologico (ricerca_id, origine, quando, chi, evento, coordinate1, inserita_da, inserita_il, importante) VALUES (?,?,?,?,?,?,?,?,1)', args: [s.ricerca_id, origine, s.quando, s.nominativo, evento, dove, 'bot Telegram', adesso()] }]);
 }
 
-const SCELTA = tastiera([['Reperto', 'Punto di interesse'], [TASTI.annulla]]);
-const DETTAGLI = tastiera([[manda('📍 Invia il punto')], [TASTI.fine]]);
+const SCELTA = tastiera([['Reperto', 'Punto di interesse'], [TASTI.annulla], [TASTI.sos]]);
+const DETTAGLI = tastiera([[manda('📍 Invia il punto'), TASTI.fine], [TASTI.segnala], [TASTI.sos]]);
 
 async function aggiungi(id: number, foto?: string, testo?: string) {
   await scrivi([
-    ...(foto ? [{ sql: 'UPDATE segnalazioni SET foto = ? WHERE id = ?', args: [foto, id] }] : []),
+    ...(foto ? [{ sql: "UPDATE segnalazioni SET foto = COALESCE(foto || ' ', '') || ? WHERE id = ?", args: [foto, id] }] : []),
     ...(testo ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [testo, id] }] : [])
   ]);
   await alCronologico(id);
@@ -69,7 +69,24 @@ async function nuova(p: Presente, tipo: string, lat: number | null, lon: number 
   return { sid, squadra };
 }
 
-export async function gestisci(m: Messaggio, modificato: boolean) {
+/** Diario tecnico: che cosa e' arrivato e l'eventuale errore. Nessun contenuto dei messaggi. */
+export async function ricevi(m: Messaggio, modificato: boolean) {
+  const cosa = m.contact ? 'numero' : m.location ? (m.location.live_period || modificato ? 'diretta' : 'punto') : m.photo ? 'foto' : m.document ? 'file'
+    : m.text && Object.values(TASTI).includes(m.text) ? m.text : m.text === 'Reperto' || m.text === 'Punto di interesse' ? m.text : m.text ? 'testo' : 'altro';
+  let errore: string | null = null, stato: string | null = null;
+  try {
+    stato = (await leggi<{ stato: string | null }>('SELECT stato FROM localizzazioni WHERE chat_id = ?', [m.chat.id]))[0]?.stato?.replace(/^scelta:.*/, 'scelta+foto') ?? null;
+    await gestisci(m, modificato);
+  } catch (e) {
+    errore = String(e).slice(0, 300);
+    console.error('bot posizioni', errore);
+    if (!modificato) await rispondi(m.chat.id, 'Non sono riuscito a registrare. Riprova; se non funziona avvisa via radio.');
+  }
+  // Gli aggiornamenti della diretta sono troppi: si annotano solo se qualcosa va storto.
+  if (errore || !modificato) await scrivi([{ sql: 'INSERT INTO bot_eventi (quando, chat_id, cosa, stato, errore) VALUES (?,?,?,?,?)', args: [adesso(), m.chat.id, cosa, stato, errore] }]).catch(() => {});
+}
+
+async function gestisci(m: Messaggio, modificato: boolean) {
   // Solo chat private: nei gruppi il bot non ascolta.
   if (m.chat.type !== 'private') return;
   const chat = m.chat.id;
@@ -128,7 +145,7 @@ export async function gestisci(m: Messaggio, modificato: boolean) {
   if (aperta === 'dettagli' && (immagine || scritto)) {
     const id = Number(dettaglio);
     await aggiungi(id, immagine, scritto);
-    return void await rispondi(chat, `${immagine ? '📷 Foto ricevuta' : 'Descrizione aggiunta'}. Invia altro oppure tocca "${TASTI.fine}".`, DETTAGLI);
+    return void await rispondi(chat, `${immagine ? '📷 Foto aggiunta' : 'Descrizione aggiunta'} alla segnalazione in corso.\nPer un altro reperto o punto tocca "${TASTI.segnala}". Se hai finito, "${TASTI.fine}".`, DETTAGLI);
   }
   // Una foto mandata senza aver scelto prima il tipo non si perde: la si tiene da parte e si chiede cos'e'.
   if (immagine) {

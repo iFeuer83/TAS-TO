@@ -45,3 +45,5 @@ ALTER TABLE localizzazioni ADD COLUMN stato TEXT;
 -- Un punto al minuto per persona (minuto = secondi Unix / 60).
 CREATE TABLE IF NOT EXISTS tracce (ricerca_id INTEGER NOT NULL, presenza_id TEXT NOT NULL, minuto INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, PRIMARY KEY (ricerca_id, presenza_id, minuto));
 CREATE TABLE IF NOT EXISTS segnalazioni (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL, presenza_id TEXT NOT NULL, nominativo TEXT NOT NULL, squadra TEXT, tipo TEXT NOT NULL CHECK (tipo IN ('SOS','Reperto','Punto di interesse')), quando TEXT NOT NULL, lat REAL, lon REAL, testo TEXT, foto TEXT, presa_da TEXT, presa_il TEXT);
+-- Diario tecnico del bot delle posizioni.
+CREATE TABLE IF NOT EXISTS bot_eventi (id INTEGER PRIMARY KEY, quando TEXT NOT NULL, chat_id INTEGER NOT NULL, cosa TEXT NOT NULL, stato TEXT, errore TEXT);
