@@ -253,7 +253,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
 const svuota = (quali: string, id: number) => [
   { sql: `UPDATE ricerche SET ritrovata_squadra = NULL WHERE id ${quali}`, args: [id] },
   { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${quali})`, args: [id] },
-  ...['telegram_invii', 'chiusure', 'cronologico', 'squadre', 'missioni', 'turni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
+  ...['tracce', 'segnalazioni', 'telegram_invii', 'chiusure', 'cronologico', 'squadre', 'missioni', 'turni'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
 ];
 
 export async function eliminaRicerca(f: FormData): Promise<Esito> {

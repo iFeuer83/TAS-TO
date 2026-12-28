@@ -5,6 +5,7 @@ import { richiediUtente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { segreto } from '@/lib/posizioni';
 import { bot } from '@/lib/telegram';
+import { adesso } from '@/lib/tempo';
 
 const BOT = 'TELEGRAM_LOCATOR_TOKEN';
 
@@ -33,5 +34,11 @@ export async function abbinaPosizione(f: FormData): Promise<{ errore?: string } 
   const [p] = await leggi<{ cellulare: string | null }>('SELECT cellulare FROM presenze WHERE id = ?', [String(f.get('presenza') ?? '')]);
   if (!p?.cellulare) return { errore: 'Scegli un nominativo con il cellulare compilato.' };
   await scrivi([{ sql: 'UPDATE localizzazioni SET abbinato = ?, avvisato = 0 WHERE chat_id = ?', args: [p.cellulare, Number(f.get('chat_id'))] }]);
+  revalidatePath('/', 'layout');
+}
+
+export async function prendiSos(f: FormData): Promise<{ errore?: string } | void> {
+  const u = await richiediUtente();
+  await scrivi([{ sql: 'UPDATE segnalazioni SET presa_da = ?, presa_il = ? WHERE id = ? AND presa_il IS NULL', args: [u.nome, adesso(), Number(f.get('id'))] }]);
   revalidatePath('/', 'layout');
 }

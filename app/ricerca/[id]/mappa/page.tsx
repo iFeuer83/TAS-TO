@@ -9,20 +9,28 @@ import { luogo } from '@/lib/luogo';
 import { contesto } from '@/lib/pagina';
 import { localizzazione, posizioni } from '@/lib/posizioni';
 import { nomeSquadra } from '@/lib/squadre';
+import { segnalazioni, tracce } from '@/lib/tracce';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PaginaMappa({ params }: { params: Promise<{ id: string }> }) {
   const { utente, ricerca: r } = await contesto(params);
   if (!await localizzazione()) redirect(`/ricerca/${r.id}`);
-  const [{ collegati, sconosciuti, senza }, attive] = await Promise.all([posizioni(r.id), squadreAttive(r.id)]);
+  const [{ collegati, sconosciuti, senza }, attive, segnalate, percorsi] = await Promise.all([posizioni(r.id), squadreAttive(r.id), segnalazioni(r.id), tracce(r.id)]);
+  const segni = segnalate.filter(s => s.lat !== null).map(s => ({ id: s.id, tipo: s.tipo, titolo: `${s.tipo} ${s.quando.slice(11)} · ${s.squadra ?? s.nominativo}`, lat: s.lat!, lon: s.lon! }));
   const squadra = new Map(attive.flatMap(s => s.componenti.map(c => [c.presenza_id, nomeSquadra(s)] as const)));
   const punti = collegati.filter(c => c.lat !== null).map(c => ({ id: c.id, nome: c.nominativo, squadra: squadra.get(c.id) ?? '', lat: c.lat!, lon: c.lon!, vecchia: !c.inDiretta || c.minuti! > 15 }));
   const p = luogo(r);
   return (<><Testata utente={utente} ricerca={r} attiva="mappa" /><Aggiorna /><main className="ampio">
     <h1>Posizioni <small>{punti.length} sulla mappa</small></h1>
-    <Mappa punti={punti} centro={p ? [p.lat, p.lon] : null} />
-    <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti o condivisione interrotta.</p>
+    <Mappa punti={punti} segni={segni} percorsi={percorsi} centro={p ? [p.lat, p.lon] : null} />
+    <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti . Giallo: reperto. Azzurro: punto di interesse. Rosso grande: SOS.</p>
+    <p className="solo-schermo"><a className="bottone" href={`/ricerca/${r.id}/tracce?formato=gpx`}>Scarica GPX</a> <a className="bottone" href={`/ricerca/${r.id}/tracce?formato=kml`}>Scarica KML</a></p>
+    {segnalate.length > 0 && <section className="scheda"><h2>Segnalazioni ({segnalate.length})</h2><ul>{segnalate.map(s => <li key={s.id}>
+      <strong>{s.tipo}</strong> ore {s.quando.slice(11)} · {s.nominativo}{s.squadra && ` (${s.squadra})`}{s.testo && ` — ${s.testo}`}
+      {s.lat === null ? ' · senza posizione' : <> · <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Google Maps</a></>}
+      {s.foto && <> · <a href={`/ricerca/${r.id}/foto/${s.id}`} target="_blank" rel="noreferrer">Foto</a></>}
+      {s.tipo === 'SOS' && (s.presa_da ? ` · preso in carico da ${s.presa_da}` : ' · DA PRENDERE IN CARICO')}</li>)}</ul></section>}
     <section className="scheda"><h2>Collegati ({collegati.length})</h2>
       {!collegati.length && <p className="nota">Nessuno ha ancora collegato Telegram.</p>}
       <ul>{collegati.map(c => <li key={c.id}><strong>{c.nominativo}</strong>{squadra.get(c.id) && ` · ${squadra.get(c.id)}`}{' — '}

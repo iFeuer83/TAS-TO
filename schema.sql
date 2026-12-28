@@ -41,3 +41,7 @@ CREATE TABLE IF NOT EXISTS impostazioni (chiave TEXT PRIMARY KEY, valore TEXT NO
 CREATE TABLE IF NOT EXISTS telegram_invii (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, utente TEXT NOT NULL, operatore TEXT NOT NULL, testo TEXT NOT NULL, consegna TEXT NOT NULL CHECK (consegna IN ('inviato','a mano')));
 ALTER TABLE cronologico ADD COLUMN importante INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS localizzazioni (chat_id INTEGER PRIMARY KEY, telefono TEXT NOT NULL, abbinato TEXT, lat REAL, lon REAL, precisione REAL, aggiornata TEXT, in_diretta INTEGER NOT NULL DEFAULT 0, avvisato INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE localizzazioni ADD COLUMN stato TEXT;
+-- Un punto al minuto per persona (minuto = secondi Unix / 60).
+CREATE TABLE IF NOT EXISTS tracce (ricerca_id INTEGER NOT NULL, presenza_id TEXT NOT NULL, minuto INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, PRIMARY KEY (ricerca_id, presenza_id, minuto));
+CREATE TABLE IF NOT EXISTS segnalazioni (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL, presenza_id TEXT NOT NULL, nominativo TEXT NOT NULL, squadra TEXT, tipo TEXT NOT NULL CHECK (tipo IN ('SOS','Reperto','Punto di interesse')), quando TEXT NOT NULL, lat REAL, lon REAL, testo TEXT, foto TEXT, presa_da TEXT, presa_il TEXT);

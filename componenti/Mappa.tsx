@@ -1,13 +1,19 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LayerGroup, Map as Cartina } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 export type Punto = { id: string; nome: string; squadra: string; lat: number; lon: number; vecchia: boolean };
+export type Segno = { id: number; tipo: string; titolo: string; lat: number; lon: number };
+export type Percorso = { id: string; nome: string; tratti: [number, number, number][][] };
 
-export default function Mappa({ punti, centro }: { punti: Punto[]; centro: [number, number] | null }) {
+const COLORI = ['#1f6fd1', '#1f8a4c', '#8e44ad', '#d2691e', '#0f8b8d', '#b5367a', '#5d6d1e', '#3b3f98'];
+const SEGNI: Record<string, string> = { SOS: '#ff0000', Reperto: '#ffb300', 'Punto di interesse': '#00a3e0' };
+
+export default function Mappa({ punti, segni, percorsi, centro }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null }) {
   const dove = useRef<HTMLDivElement>(null);
   const stato = useRef<{ mappa: Cartina; strato: LayerGroup; inquadrata: boolean } | null>(null);
+  const [conTracce, setTracce] = useState(true);
   useEffect(() => {
     let via = false;
     import('leaflet').then(L => {
@@ -19,16 +25,19 @@ export default function Mappa({ punti, centro }: { punti: Punto[]; centro: [numb
       }
       const s = stato.current;
       s.strato.clearLayers();
-      for (const p of punti) {
-        const testo = document.createElement('span');
-        testo.textContent = p.squadra ? `${p.nome} · ${p.squadra}` : p.nome;
-        L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(testo, { permanent: true, direction: 'top' }).addTo(s.strato);
-      }
+      // I testi arrivano da fuori: si inseriscono come testo, mai come HTML.
+      const scritta = (t: string) => { const e = document.createElement('span'); e.textContent = t; return e; };
+      if (conTracce) percorsi.forEach((t, i) => t.tratti.forEach(tratto => L.polyline(tratto.map(([a, b]) => [a, b] as [number, number]), { color: COLORI[i % COLORI.length], weight: 3 }).bindTooltip(scritta(t.nome), { sticky: true }).addTo(s.strato)));
+      for (const p of punti) L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(scritta(p.squadra ? `${p.nome} · ${p.squadra}` : p.nome), { permanent: true, direction: 'top' }).addTo(s.strato);
+      for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
-      if (!s.inquadrata && punti.length) { s.mappa.fitBounds(punti.map(p => [p.lat, p.lon] as [number, number]), { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
+      const tutti = [...punti, ...segni].map(p => [p.lat, p.lon] as [number, number]);
+      if (!s.inquadrata && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
     });
     return () => { via = true; };
-  }, [punti, centro]);
+  }, [punti, segni, percorsi, centro, conTracce]);
   useEffect(() => () => { stato.current?.mappa.remove(); stato.current = null; }, []);
-  return <div ref={dove} className="cartina" />;
+  return (<>
+    <label className="mostra-tracce"><input type="checkbox" checked={conTracce} onChange={e => setTracce(e.target.checked)} /> Mostra i percorsi</label>
+    <div ref={dove} className="cartina" /></>);
 }
