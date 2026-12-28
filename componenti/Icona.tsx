@@ -55,7 +55,7 @@ export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: nu
   return d ? <svg className="icona" viewBox="0 0 48 48" width={lato} height={lato} aria-hidden="true">{d}</svg> : null;
 }
 /** Paesaggio con l'UCL al campo base. */
-export function Scena() {
+export function Scena({ senzaVoli = false }: { senzaVoli?: boolean }) {
   const posa = (di: string, x: number, y: number, l: number) => <svg x={x} y={y} width={l} height={l} viewBox="0 0 48 48">{DISEGNI[di]}</svg>;
   return <svg className="scena" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <rect width="1200" height="220" fill="#d5e8ee" /><circle cx="985" cy="62" r="30" fill="#ffe08a" />
@@ -63,6 +63,6 @@ export function Scena() {
     <path d="M0 170q150-60 320-10t330-10 300 5 250-25v90H0z" fill="#6f9a7d" />
     <g fill="#37644a">{[60, 95, 128, 700, 735, 1080, 1115, 1148].map((x, i) => <path key={x} d={`M${x} ${178 - (i % 3) * 5}l-15 0 11-20h-7l11-20 11 20h-7l11 20z`} />)}</g>
     <path d="M0 200q300-30 600-8t600-8v36H0z" fill="#3f6b4d" />
-    {posa('ucl', 455, 88, 118)}{posa('soccorritore', 610, 137, 58)}{posa('cane', 672, 152, 42)}{posa('drone', 800, 34, 62)}{posa('elicottero', 215, 28, 66)}
+    {posa('ucl', 455, 88, 118)}{posa('soccorritore', 610, 137, 58)}{posa('cane', 672, 152, 42)}{!senzaVoli && <>{posa('drone', 800, 34, 62)}{posa('elicottero', 215, 28, 66)}</>}
   </svg>;
 }

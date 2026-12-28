@@ -142,8 +142,10 @@ input.fisso { background:#e9edeb; font-weight:700; }
 .strumenti .ordina { width:auto; flex:none; }
 body:has(.login) { display:flex; flex-direction:column; min-height:100dvh; } body:has(.login) .piede { display:none; }
 .login { min-height:0; flex:1; padding-bottom:12px; } .login .nome small { color:var(--ink); font-size:.85rem; }
-.login + .scena { position:static; flex:none; margin-top:auto; -webkit-mask-image:linear-gradient(transparent,#000 40%); mask-image:linear-gradient(transparent,#000 40%); }
 .login { flex:1 0 auto; padding-top:12px; margin-top:0; margin-bottom:0; }
-.login + .scena { height:auto; aspect-ratio:auto; flex:0 1 230px; min-height:130px; -webkit-mask-image:linear-gradient(transparent,#000 18%); mask-image:linear-gradient(transparent,#000 18%); }
-body:has(.login) { height:100dvh; } .login + .scena { min-height:130px; }
-.login + .scena { flex-basis:260px; } @media (max-height:820px) and (min-width:700px) { .login img { width:90px; height:90px; } .login h1 { margin-top:6px; font-size:1.6rem; } .login .nome p { margin:4px 0 10px; } .login label { margin-bottom:8px; } }
+body:has(.login) { height:100dvh; background:linear-gradient(var(--carta) 25%, #d5e8ee 55%); }
+.cielo { position:relative; flex:0 1 270px; min-height:200px; margin-top:auto; }
+.cielo .scena { position:absolute; inset:0; height:100%; max-height:none; aspect-ratio:auto; }
+.volo { position:absolute; z-index:1; top:8px; } .volo.sinistra { left:9%; } .volo.destra { right:9%; }
+.cielo { flex:0 0 auto; height:max(230px,19vw); }
+@media (max-height:820px) and (min-width:700px) { .login img { width:96px; height:96px; } .login h1 { margin-top:6px; font-size:1.6rem; } .login .nome p { margin:4px 0 10px; } .login label { margin-bottom:8px; } .login { padding-bottom:0; } }

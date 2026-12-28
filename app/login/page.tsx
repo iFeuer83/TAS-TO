@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { accedi } from '../azioni';
 import { utenteCorrente } from '@/lib/auth';
-import { Scena } from '@/componenti/Icona';
+import Icona, { Scena } from '@/componenti/Icona';
 import Modulo from '@/componenti/Modulo';
 export const dynamic = 'force-dynamic';
 export default async function Login() {
@@ -15,5 +15,8 @@ export default async function Login() {
         <label>Password <input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="primario">Entra</button>
       </Modulo>
-    </main><Scena /></>);
+    </main><div className="cielo">
+      <span className="volo sinistra"><Icona di="elicottero" lato={72} /></span><span className="volo destra"><Icona di="drone" lato={66} /></span>
+      <Scena senzaVoli />
+    </div></>);
 }
