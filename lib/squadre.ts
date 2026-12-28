@@ -27,3 +27,14 @@ export const oltreLimite = (s: Orari, ora: string) => eFuori(s) && oreBattuta(s,
 export const durata = (ore: number) => { const m = Math.floor(ore * 60 + 1e-6); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 /** Prima tappa ancora da segnare. */
 export const prossima = (s: Orari) => TAPPE.find(([k], i) => !s[k] && TAPPE.slice(i).every(([x]) => !s[x]));
+
+/** Specializzazioni che ci si aspetta in una squadra specialistica. La SAR e' generica e non ne richiede. */
+const SPECIALITA: Record<string, string[]> = {
+  CINO: ['Cinofili'], SAF: ['SAF'], SAPR: ['SAPR'], FLU: ['Fluviali'], SMZ: ['Sommozzatori'], SA: ['SA'], ELI: ['Elicottero'], PORTO: ['Portuali']
+};
+/** Avviso (non un blocco) se nessun componente ha la specialita' della squadra. */
+export function senzaSpecialista(tipo: string, specializzazioni: (string | null)[]) {
+  const attese = SPECIALITA[tipo];
+  if (!attese || !specializzazioni.length || specializzazioni.some(x => attese.includes((x ?? '').replace(/ VVF$/, '')))) return null;
+  return `Nella squadra ${tipo} non c'è nessuno con specializzazione ${attese.join(' o ')}: forse non è opportuno aprirla.`;
+}

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { eliminaSquadra, salvaOrari, salvaSquadra, segnaTappa } from '@/app/azioni';
 import type { Presenza } from '@/lib/dati';
-import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeGps, nomeSquadra, oltreLimite, oreBattuta, PROPRIO, prossima, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
+import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeGps, nomeSquadra, oltreLimite, oreBattuta, PROPRIO, prossima, senzaSpecialista, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
 import { dataOra, oraBreve, perInput } from '@/lib/tempo';
 import Icona from './Icona';
 import Modulo from './Modulo';
@@ -96,14 +96,20 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
   const usate = missioni.filter(m => altri(m, s).length > 0);
   // Stesso numero con un'altra lettera: non si puo'.
   const occupato = sigla ? usate.find(m => m.nome !== sigla && Number(m.nome.slice(1)) === Number(cifre))?.nome : undefined;
-  const avviso = passati.length > 0 && sigla !== s?.missione ? `${sigla} è già stata assegnata a: ${passati.map(racconta).join(', ')}. Assegnarla comunque?` : undefined;
   const cambia = (i: number, v: Partial<Riga>) => setRighe(righe.map((r, k) => (k === i ? { ...r, ...v } : r)));
   const scelti = new Set(righe.map(r => r.id));
   // Chi viene tolto dalla squadra torna subito tra i disponibili.
   const tutti = [...(s?.componenti.map(c => ({ id: c.presenza_id, nominativo: c.nominativo, ente: c.ente, specializzazione: c.specializzazione })) ?? []), ...liberi];
   const proposte = tutti.filter((p, i) => !scelti.has(p.id) && tutti.findIndex(x => x.id === p.id) === i && `${p.nominativo} ${p.ente} ${p.specializzazione}`.toLowerCase().includes(cerca.toLowerCase()));
+  const mancante = senzaSpecialista(tipo, righe.map(r => tutti.find(p => p.id === r.id)?.specializzazione ?? null));
+  // Si chiede conferma quando la squadra e' nuova o cambiano sigla o componenti, non per un GPS o una radio.
+  const cambiata = !s || s.tipo !== tipo || s.componenti.map(c => c.presenza_id).sort().join() !== righe.map(r => r.id).sort().join();
+  const avviso = [
+    passati.length > 0 && sigla !== s?.missione ? `${sigla} è già stata assegnata a: ${passati.map(racconta).join(', ')}.` : '',
+    mancante && cambiata ? mancante : ''
+  ].filter(Boolean).join('\n\n');
   return (<>
-    <Modulo azione={salvaSquadra} fatto={chiudi} conferma={avviso}>
+    <Modulo azione={salvaSquadra} fatto={chiudi} conferma={avviso ? `${avviso}\n\nProcedere comunque?` : undefined}>
       <h2>{s ? nomeSquadra(s) : 'Nuova squadra'}</h2>
       <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="turno_id" value={turnoId} /><input type="hidden" name="id" value={s?.id ?? ''} />
       <input type="hidden" name="componenti" value={JSON.stringify(righe.map(({ id, gps, radio }) => ({ id, gps, radio })))} />
@@ -129,6 +135,7 @@ function Dati({ s, missioni, liberi, numeri, ricercaId, turnoId, chiudi }: { s?:
         <input type="search" placeholder="Cerca tra i disponibili" aria-label="Cerca tra i disponibili" value={cerca} onChange={e => setCerca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
         <div className="disponibili">{proposte.map(p => <button type="button" key={p.id} onClick={() => { setRighe([...righe, { id: p.id, nome: p.nominativo, gps: '', radio: '' }]); setCerca(''); }}>{p.nominativo}<small>{[p.ente, p.specializzazione].filter(Boolean).join(', ')}</small></button>)}
           {!proposte.length && <p className="nota">Nessun soccorritore disponibile.</p>}</div></>}
+      {mancante && <p className="avviso" role="status">{mancante} Puoi procedere lo stesso.</p>}
       <button className="primario" disabled={!!occupato}>Salva squadra</button> <button type="button" onClick={chiudi}>Annulla</button>
     </Modulo>
     {s && !s.uscita && <Modulo azione={eliminaSquadra} fatto={chiudi} conferma={`Eliminare la squadra ${nomeSquadra(s)}? I componenti tornano disponibili.`}>
