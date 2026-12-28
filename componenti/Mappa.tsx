@@ -20,7 +20,7 @@ export default function Mappa({ punti, segni, percorsi, centro }: { punti: Punto
       if (via || !dove.current) return;
       if (!stato.current) {
         const mappa = L.map(dove.current).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mappa);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mappa);
         stato.current = { mappa, strato: L.layerGroup().addTo(mappa), inquadrata: false };
       }
       const s = stato.current;
