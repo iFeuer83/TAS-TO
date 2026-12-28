@@ -16,9 +16,9 @@ function proposta(s: Sospesa, presenti: Presenza[]) {
   return v.length === 1 ? v[0].id : '';
 }
 
-type Props = { righe: Presenza[]; presenti: Presenza[]; sospese: Sospesa[]; ricercaId: number; giorno: string; ora: string; adesso: string; attive: Squadra[]; dati: ReactNode; comandi: ReactNode; bloccato: boolean; enti: string[]; spec: string[] };
+type Props = { righe: Presenza[]; presenti: Presenza[]; sospese: Sospesa[]; ricercaId: number; giorno: string; ora: string; adesso: string; attive: Squadra[]; dati: ReactNode; comandi: ReactNode; bloccato: boolean; enti: string[]; spec: string[]; segnali: Record<string, number> | null };
 
-export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, ora, adesso, attive, dati, comandi, bloccato, enti, spec }: Props) {
+export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, ora, adesso, attive, dati, comandi, bloccato, enti, spec, segnali }: Props) {
   const diChi = new Map(attive.flatMap(s => s.componenti.map(c => [c.presenza_id, s] as const)));
   const fuori = (r: Presenza) => { const s = diChi.get(r.id); return !!s && eFuori(s); };
   const oltre = (r: Presenza) => { const s = diChi.get(r.id); return !!s && oltreLimite(s, adesso); };
@@ -86,7 +86,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
       <tbody>{viste.map(r => (
         <tr key={r.id} className={`${r.da_controllare ? 'controllare' : ''} ${r.partenza ? 'partito' : ''}`}>
           <td className="num">{r.n}</td>
-          <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <span className="solo-schermo impegno">
+          <td><strong>{r.nominativo}</strong>{r.grado && ` (${r.grado})`}{segnali && !r.partenza && <span className={`solo-schermo segnale ${segnali[r.id] === 0 ? 'vivo' : ''}`}>{segnali[r.id] === 0 ? '📍 posizione attiva' : r.id in segnali ? `📍 ferma da ${segnali[r.id]} min` : 'senza posizione'}</span>}{r.motivi && <small className="solo-schermo">{r.motivi}</small>}{diChi.has(r.id) && <span className="solo-schermo impegno">
             <span className={`targa ${fuori(r) ? (oltre(r) ? 'oltre' : 'battuta') : 'assegnato'}`}>{fuori(r) && <i aria-hidden="true" />}{fuori(r) ? 'In battuta' : 'Assegnato'} · {nomeSquadra(diChi.get(r.id)!)}</span>
             {fuori(r) && <small>da {durata(oreBattuta(diChi.get(r.id)!, adesso))}{r.partenza && ', ma ha registrato la partenza'}</small>}</span>}</td>
           <td>{r.ente}</td><td><span className="spec"><Icona di={r.specializzazione} lato={24} />{r.specializzazione}</span></td><td>{r.provenienza}</td><td className="num">{r.cellulare}</td>

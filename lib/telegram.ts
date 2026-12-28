@@ -79,13 +79,13 @@ function rigaEvento(e: { quando: string; evento: string; coordinate1: string | n
 }
 
 /** Chiamata al bot. Il codice resta solo nelle variabili di Vercel e non compare mai negli errori. */
-export async function bot<T>(metodo: string, corpo: object): Promise<{ ok: true; result: T } | { ok: false; errore: string }> {
-  const token = process.env.TELEGRAM_TOKEN?.trim();
-  if (!token) return { ok: false, errore: 'Manca il codice del bot: va inserito su Vercel come TELEGRAM_TOKEN.' };
+export async function bot<T>(metodo: string, corpo: object, variabile = 'TELEGRAM_TOKEN'): Promise<{ ok: true; result: T } | { ok: false; errore: string }> {
+  const token = process.env[variabile]?.trim();
+  if (!token) return { ok: false, errore: 'Manca il codice del bot: va inserito su Vercel come ' + variabile + '.' };
   try {
     const x = await fetch(`https://api.telegram.org/bot${token}/${metodo}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo), cache: 'no-store', signal: AbortSignal.timeout(10000) });
     const j = await x.json() as { ok: boolean; result: T; description?: string };
-    return j.ok ? { ok: true, result: j.result } : { ok: false, errore: x.status === 401 ? 'Telegram non riconosce il codice del bot (TELEGRAM_TOKEN).' : `Telegram ha risposto: ${j.description ?? x.status}` };
+    return j.ok ? { ok: true, result: j.result } : { ok: false, errore: x.status === 401 ? `Telegram non riconosce il codice del bot (${variabile}).` : `Telegram ha risposto: ${j.description ?? x.status}` };
   } catch {
     return { ok: false, errore: 'Telegram non risponde. Controlla nel gruppo se il messaggio è arrivato prima di riprovare.' };
   }
