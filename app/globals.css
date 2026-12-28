@@ -140,3 +140,10 @@ input.fisso { background:#e9edeb; font-weight:700; }
 .targa { display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:5px; font-size:.75rem; font-weight:700; text-transform:uppercase; white-space:nowrap; color:#fff; } .targa.battuta { background:#1f8a4c; } .targa.assegnato { background:#c8202c; } .targa.oltre { background:var(--arancio); color:#1c2126; }
 .targa i { width:8px; height:8px; border-radius:50%; background:currentColor; animation:spia 1s ease-in-out infinite; } @keyframes spia { 50% { opacity:.15; } } @media (prefers-reduced-motion:reduce) { .targa i { animation:none; } }
 .strumenti .ordina { width:auto; flex:none; }
+body:has(.login) { display:flex; flex-direction:column; min-height:100dvh; } body:has(.login) .piede { display:none; }
+.login { min-height:0; flex:1; padding-bottom:12px; } .login .nome small { color:var(--ink); font-size:.85rem; }
+.login + .scena { position:static; flex:none; margin-top:auto; -webkit-mask-image:linear-gradient(transparent,#000 40%); mask-image:linear-gradient(transparent,#000 40%); }
+.login { flex:1 0 auto; padding-top:12px; margin-top:0; margin-bottom:0; }
+.login + .scena { height:auto; aspect-ratio:auto; flex:0 1 230px; min-height:130px; -webkit-mask-image:linear-gradient(transparent,#000 18%); mask-image:linear-gradient(transparent,#000 18%); }
+body:has(.login) { height:100dvh; } .login + .scena { min-height:130px; }
+.login + .scena { flex-basis:260px; } @media (max-height:820px) and (min-width:700px) { .login img { width:90px; height:90px; } .login h1 { margin-top:6px; font-size:1.6rem; } .login .nome p { margin:4px 0 10px; } .login label { margin-bottom:8px; } }

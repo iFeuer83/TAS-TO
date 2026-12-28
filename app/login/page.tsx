@@ -9,7 +9,7 @@ export default async function Login() {
   return (
     <><main className="login">
       <img src="/logo.png" alt="Vigili del Fuoco, Topografia Applicata al Soccorso" width={150} height={150} />
-      <div className="nome"><h1>Gestionale TAS-TO</h1><p>Comando Vigili del Fuoco Torino<br /><small>© by F.R.</small></p></div>
+      <div className="nome"><h1>Gestionale TAS-TO</h1><p>Comando Vigili del Fuoco Torino<br /><small>© by F.R. · versione {process.env.VERSIONE}</small></p></div>
       <Modulo azione={accedi} avviso="">
         <label>Utente <input name="nome" autoComplete="username" autoCapitalize="none" required /></label>
         <label>Password <input name="password" type="password" autoComplete="current-password" required /></label>
