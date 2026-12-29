@@ -53,5 +53,6 @@ export function nomiTracce(s: Pick<Squadra, 'tipo' | 'numero' | 'missione' | 'co
   const base = [s.missione, `${s.tipo}${s.numero ?? ''}`].filter(Boolean).join('_');
   if (s.tipo === 'SAPR') return [base];
   const gps = s.componenti.flatMap(c => (c.gps ? [c.gps === PROPRIO ? cognome(c.nominativo) : c.gps.replace(/[^A-Z0-9]/gi, '')] : []));
-  return gps.map(g => `${base}_GPS${g}`);
+  // Un solo suggerimento: il GPS del team leader (primo in elenco), altrimenti il primo assegnato.
+  return gps.slice(0, 1).map(g => `${base}_GPS${g}`);
 }
