@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { eliminaSquadra, salvaOrari, salvaSquadra, segnaTappa } from '@/app/azioni';
 import type { Presenza } from '@/lib/dati';
-import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeGps, nomeSquadra, oltreLimite, oreBattuta, PROPRIO, prossima, senzaSpecialista, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
+import { durata, eFuori, MAX_COMPONENTI, MISSIONI, nomeGps, nomeSquadra, nomiTracce, oltreLimite, oreBattuta, PROPRIO, prossima, senzaSpecialista, TAPPE, TIPI, type Missione, type Squadra } from '@/lib/squadre';
 import { dataOra, oraBreve, perInput } from '@/lib/tempo';
+import { Copia } from './Coordinate';
 import Icona from './Icona';
 import Modulo from './Modulo';
 
@@ -53,6 +54,9 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
         {!s.rientro && !s.componenti.some(c => c.gps) && <p className="avviso">Manca il GPS: senza, la squadra non può uscire.</p>}
         <dl>{TAPPE.map(([k, t]) => <div key={k}><dt>{t}</dt><dd>{oraBreve(s[k], giorno) || '–'}</dd></div>)}</dl>
         {(s.esito || s.note) && <p>{s.esito && <strong className={s.esito === 'non battuta' ? 'esito-negativo' : ''}>Esito: {s.esito}. </strong>}{s.note}</p>}
+        {s.rientro && nomiTracce(s).length > 0 && <div className="tracce-nomi solo-schermo">
+          <strong>{s.tipo === 'SAPR' ? 'File KML/KMZ' : 'File GPX'} da rinominare in Global Mapper</strong>
+          <ul>{nomiTracce(s).map(n => <li key={n}><code>{n}</code> <Copia testo={n} cosa={`nome ${n}`} /></li>)}</ul></div>}
         <div className="comandi">
           {!bloccato && <><Tappa s={s} ricercaId={ricercaId} />
             <button onClick={() => setAperta({ s, cosa: 'orari' })}>Orari ed esito</button>

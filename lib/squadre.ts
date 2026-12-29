@@ -38,3 +38,20 @@ export function senzaSpecialista(tipo: string, specializzazioni: (string | null)
   if (!attese || !specializzazioni.length || specializzazioni.some(x => attese.includes((x ?? '').replace(/ VVF$/, '')))) return null;
   return `Nella squadra ${tipo} non c'è nessuno con specializzazione ${attese.join(' o ')}: forse non è opportuno aprirla.`;
 }
+
+/** Il cognome e' la prima parte del nominativo; "DE LUCA", "DI MARCO" e simili restano interi. */
+const cognome = (nominativo: string) => {
+  const p = nominativo.toUpperCase().trim().split(/\s+/);
+  const n = p.length > 2 && /^(DE|DI|DA|DEL|DELLA|DELLE|DEGLI|DAL|DALLA|LA|LE|LI|LO|VAN|VON|SAN|SANTA)$/.test(p[0]) ? 2 : 1;
+  return p.slice(0, n).join('').normalize('NFD').replace(/[^A-Z0-9]/g, '');
+};
+/**
+ * Come vanno chiamate in Global Mapper le tracce di una squadra: MISSION_SIGLA(numero)_GPS(numero o cognome).
+ * Senza mission resta SIGLA_GPS. I droni esportano un KML/KMZ, senza numero di GPS.
+ */
+export function nomiTracce(s: Pick<Squadra, 'tipo' | 'numero' | 'missione' | 'componenti'>): string[] {
+  const base = [s.missione, `${s.tipo}${s.numero ?? ''}`].filter(Boolean).join('_');
+  if (s.tipo === 'SAPR') return [base];
+  const gps = s.componenti.flatMap(c => (c.gps ? [c.gps === PROPRIO ? cognome(c.nominativo) : c.gps.replace(/[^A-Z0-9]/gi, '')] : []));
+  return gps.map(g => `${base}_GPS${g}`);
+}
