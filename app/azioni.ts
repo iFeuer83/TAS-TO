@@ -9,6 +9,7 @@ import { ESEMPI, leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
+import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
 import { faiArrivare, inventa } from '@/lib/simulazione';
 import { adesso, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
@@ -102,9 +103,9 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   }
   const r = await scrivi([
     ...prima,
-    { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,COALESCE(?, (SELECT MAX(id) FROM simulazioni)))', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, testo(f, 'localita'), prova] },
+    { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,COALESCE(?, (SELECT MAX(id) FROM simulazioni)))', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, maiuscolo(testo(f, 'localita')), prova] },
     { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas) VALUES (last_insert_rowid(), ?, ?)', args: [inizio, testo(f, 'turno_tas')] },
-    evento(u, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${testo(f, 'localita') ? `${testo(f, 'localita')}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
+    evento(u, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(u, 'ricerca creata', comune)
   ]);
   if (scelta === 'prova') await faiArrivare();
@@ -132,7 +133,7 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   if ('errore' in x) return { errore: x.errore };
   const { rel, anno } = x;
   await scrivi([
-    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [testo(f, 'localita'), salvabile(coord), rel, rel ? anno : null, id] },
+    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [maiuscolo(testo(f, 'localita')), salvabile(coord), rel, rel ? anno : null, id] },
     traccia(u, 'ricerca modificata', id, { rel, anno })
   ]);
   aggiorna();
@@ -151,7 +152,7 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
   const pca = testo(f, 'telefono_pca')?.replace(/[\s.\-\/]/g, '') || null;
   if (pca && !/^\+?\d{3,15}$/.test(pca)) return { errore: 'Il telefono PCA deve contenere solo il numero.' };
-  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : testo(f, c)));
+  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : maiuscolo(testo(f, c))));
   await scrivi([
     { sql: `UPDATE turni SET inizio = ?, fine = ?, ${CAMPI_TURNO.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND ricerca_id = ?`, args: [inizio, fine, ...valori, id, rid] },
     traccia(u, 'turno modificato', id)
@@ -198,12 +199,12 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
   if (!x.rel) return { errore: 'Per chiudere serve il numero di relazione.' };
-  const motivo = testo(f, 'motivo'), note = String(f.get('note_chiusura') ?? '').trim() || null;
+  const motivo = testo(f, 'motivo'), note = maiuscolo(String(f.get('note_chiusura') ?? '').trim() || null);
   if (!MOTIVI.some(([k]) => k === motivo)) return { errore: 'Indica perché si chiude la ricerca.' };
   if ((motivo === 'sospensione' || motivo === 'altro') && !note) return { errore: 'Spiega il motivo nelle note.' };
   let trovata: (string | number | null)[] = [null, null, null, null, null], nomeSq: string | null = null;
   if (motivo === 'ritrovamento') {
-    const codice = testo(f, 'codice'), il = quando(f, 'ritrovata_il'), dove = testo(f, 'ritrovata_dove'), sq = numero(f, 'ritrovata_squadra') || null, altri = testo(f, 'ritrovata_altri');
+    const codice = testo(f, 'codice'), il = quando(f, 'ritrovata_il'), dove = testo(f, 'ritrovata_dove'), sq = numero(f, 'ritrovata_squadra') || null, altri = maiuscolo(testo(f, 'ritrovata_altri'));
     if (!CODICI.some(([k]) => k === codice)) return { errore: 'Indica il codice delle condizioni della persona.' };
     if (!il) return { errore: 'Indica data e ora del ritrovamento.' };
     if (il > adesso()) return { errore: 'L\'ora del ritrovamento è nel futuro.' };
@@ -235,7 +236,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
   const [r] = await leggi<{ chiusa_il: string | null }>("SELECT chiusa_il FROM ricerche WHERE id = ? AND stato = 'chiusa'", [id]);
   if (!r) return { errore: 'Questa ricerca non è chiusa.' };
   if (u.ruolo !== 'admin' && !riapribile(r.chiusa_il)) return { errore: `Sono passate più di ${ORE_RIAPERTURA} ore: può riaprirla solo un admin.` };
-  const scelto = testo(f, 'motivo') ?? '', motivo = scelto === 'Altro' ? testo(f, 'altro')?.slice(0, 200) : RIAPERTURE.includes(scelto) ? scelto : null;
+  const scelto = testo(f, 'motivo') ?? '', motivo = scelto === 'Altro' ? maiuscolo(testo(f, 'altro'))?.slice(0, 200) : RIAPERTURE.includes(scelto) ? scelto : null;
   if (!motivo) return { errore: 'Indica perché si riapre la ricerca.' };
   await scrivi([
     // Il turno torna in corso solo se a terminarlo era stata la chiusura, non l'operatore.
@@ -324,7 +325,7 @@ export async function salvaPresenza(f: FormData): Promise<Esito> {
   if (partenza && partenza < arrivo) return { errore: 'La partenza è prima dell\'arrivo.' };
   const s = id && partenza ? await inSquadra(id) : null;
   if (s) return { errore: fuoriCon(nominativo, s) };
-  const valori = [nominativo, testo(f, 'grado')?.toUpperCase() ?? null, testo(f, 'ente'), testo(f, 'specializzazione'), testo(f, 'provenienza'), cellulare, arrivo, partenza];
+  const valori = [nominativo, testo(f, 'grado')?.toUpperCase() ?? null, testo(f, 'ente'), testo(f, 'specializzazione'), maiuscolo(testo(f, 'provenienza')), cellulare, arrivo, partenza];
   if (id) {
     const [prima] = await leggi<Record<string, unknown>>('SELECT nominativo, grado, ente, specializzazione, provenienza, cellulare, arrivo, partenza FROM presenze WHERE id = ? AND ricerca_id = ?', [id, rid]);
     if (!prima) return { errore: 'Nominativo non trovato in questa ricerca.' };
@@ -537,7 +538,7 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
       : { sql: `INSERT INTO squadre (ricerca_id, turno_id, progressivo, tipo, numero, missione_id)
           SELECT ?, id, (SELECT COALESCE(MAX(progressivo), 0) + 1 FROM squadre WHERE ricerca_id = ?), ?, ?, ${rifM.sql} FROM turni WHERE id = ? AND ricerca_id = ?`, args: [rid, rid, tipo, num, ...rifM.args, tid, rid] },
     ...(id ? [{ sql: 'DELETE FROM squadra_componenti WHERE squadra_id = ?', args: [id] }] : []),
-    ...lista.map((x, i) => ({ sql: `INSERT INTO squadra_componenti (squadra_id, presenza_id, posizione, gps, radio) VALUES (${rif.sql}, ?, ?, ?, ?)`, args: [...rif.args, x.id, i + 1, gps[i], pulito(x.radio)] })),
+    ...lista.map((x, i) => ({ sql: `INSERT INTO squadra_componenti (squadra_id, presenza_id, posizione, gps, radio) VALUES (${rif.sql}, ?, ?, ?, ?)`, args: [...rif.args, x.id, i + 1, gps[i], maiuscolo(pulito(x.radio))] })),
     traccia(u, id ? 'squadra modificata' : 'squadra creata', id || rid, { tipo, num, mission: scelta, lista })
   ]);
   aggiorna();
@@ -596,7 +597,7 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
     if (altra[0]) return { errore: `Non si può riaprire: ${c.nominativo} è ora nella squadra ${nomeSquadra(altra[0])}.` };
   }
   const esito = testo(f, 'esito');
-  return scriviOrari(u, rid, s, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: testo(f, 'note') });
+  return scriviOrari(u, rid, s, o, { esito: esito === 'battuta' || esito === 'non battuta' ? esito : null, note: maiuscolo(testo(f, 'note')) });
 }
 
 /* ---------- Cronologico ---------- */
@@ -604,8 +605,8 @@ export async function salvaOrari(f: FormData): Promise<Esito> {
 export async function salvaEvento(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const importante = f.get('importante') ? 1 : 0;
-  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = testo(f, 'chi'), come = testo(f, 'come');
-  const descrizione = String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim();
+  const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = maiuscolo(testo(f, 'chi')), come = testo(f, 'come');
+  const descrizione = maiuscolo(String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim());
   if (!await aperta(rid)) return { errore: CHIUSA };
   if (!q) return { errore: 'Indica data e ora.' };
   if (q > adesso()) return { errore: 'La data e l\'ora sono nel futuro.' };

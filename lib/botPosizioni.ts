@@ -1,4 +1,5 @@
 import 'server-only';
+import { maiuscolo } from './maiuscole';
 import { squadreAttive } from './dati';
 import { leggi, scrivi } from './db';
 import { cifre, presentiOra, type Posizione, type Presente } from './posizioni';
@@ -57,7 +58,7 @@ const DETTAGLI = tastiera([[manda('📍 Invia il punto'), TASTI.fine], [CAMBIA, 
 async function aggiungi(id: number, foto?: string, testo?: string) {
   await scrivi([
     ...(foto ? [{ sql: "UPDATE segnalazioni SET foto = COALESCE(foto || ' ', '') || ? WHERE id = ?", args: [foto, id] }] : []),
-    ...(testo ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [testo, id] }] : [])
+    ...(testo ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [maiuscolo(testo), id] }] : [])
   ]);
   await alCronologico(id);
 }

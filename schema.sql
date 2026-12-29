@@ -47,3 +47,8 @@ CREATE TABLE IF NOT EXISTS tracce (ricerca_id INTEGER NOT NULL, presenza_id TEXT
 CREATE TABLE IF NOT EXISTS segnalazioni (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL, presenza_id TEXT NOT NULL, nominativo TEXT NOT NULL, squadra TEXT, tipo TEXT NOT NULL CHECK (tipo IN ('SOS','Reperto','Punto di interesse')), quando TEXT NOT NULL, lat REAL, lon REAL, testo TEXT, foto TEXT, presa_da TEXT, presa_il TEXT);
 -- Diario tecnico del bot delle posizioni.
 CREATE TABLE IF NOT EXISTS bot_eventi (id INTEGER PRIMARY KEY, quando TEXT NOT NULL, chat_id INTEGER NOT NULL, cosa TEXT NOT NULL, stato TEXT, errore TEXT);
+
+-- Nominativi sempre in maiuscolo, anche quando arrivano dal modulo Google.
+CREATE TRIGGER IF NOT EXISTS presenze_maiuscole AFTER INSERT ON presenze BEGIN
+  UPDATE presenze SET nominativo = upper(nominativo), grado = upper(grado), provenienza = upper(provenienza) WHERE id = NEW.id;
+END;

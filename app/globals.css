@@ -157,3 +157,7 @@ body:has(.login) { height:100dvh; background:linear-gradient(var(--carta) 25%, #
 .testa-riepilogo { display:flex; flex-wrap:wrap; gap:12px; align-items:stretch; } .testa-riepilogo > .intestazione { flex:1 1 560px; min-width:0; }
 .anteprima { flex:1 1 320px; position:relative; min-height:200px; border:1px solid var(--linea); border-radius:6px; overflow:hidden; } .cartina-piccola { position:absolute; inset:0; z-index:0; } .anteprima > span { position:absolute; left:8px; top:8px; z-index:1; background:#fff; border-radius:4px; padding:3px 8px; font-size:.8rem; font-weight:700; color:#1c2126; }
 @media print { .testa-riepilogo { display:block; } }
+input:not([type]):not([name=nome]), input[type=text]:not([name=nome]), input[type=search], textarea:not([name=testo]) { text-transform:uppercase; }
+input::placeholder, textarea::placeholder { text-transform:none; }
+.coordinate .guida { display:block; flex-basis:100%; grid-column:1/-1; margin-top:4px; font-size:.85rem; color:var(--muto); font-variant-numeric:tabular-nums; } .coordinate .guida b { color:#1c2126; background:#fff2b3; }
+.coordinate > div > div { flex-wrap:wrap; }

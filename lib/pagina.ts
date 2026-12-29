@@ -1,6 +1,7 @@
 import 'server-only';
 import { notFound, redirect } from 'next/navigation';
 import { richiediUtente } from './auth';
+import { assegnaAttesa } from './assegna';
 import { faiArrivare } from './simulazione';
 import { ricerca, turni } from './dati';
 import { leggi } from './db';
@@ -18,6 +19,7 @@ export async function contesto(params: Promise<{ id: string }>, query?: Promise<
   }
   if (!r || !t.length) notFound();
   if (r.prova && r.stato === 'aperta') await faiArrivare();
+  if (r.stato === 'aperta') await assegnaAttesa(r.id, r.prova);
   const voluto = Number((await query)?.turno);
   return { utente, ricerca: r, turni: t, turno: t.find(x => x.id === voluto) ?? t[t.length - 1], scelto: voluto || undefined };
 }

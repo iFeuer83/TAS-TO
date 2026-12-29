@@ -11,6 +11,18 @@ export function Copia({ testo, cosa }: { testo: string; cosa: string }) {
   return <button type="button" className="copia" disabled={!testo} onClick={copia} aria-label={`Copia ${cosa}`}>{stato}</button>;
 }
 
+const SCHEMI = [['__._____°'], ['__°', " __'", ' __.___"'], ['__°', " __._____'"]];
+/** Sotto al campo in uso resta lo schema del formato, che si riempie man mano che si scrive. */
+function Guida({ formato, testo }: { formato: number; testo: string }) {
+  const s = testo.includes('.') ? testo.replace(/,/g, ' ') : testo.replace(/,(?=\d)/g, '.'), numeri = s.match(/\d+(\.\d*)?/g) ?? [], schema = SCHEMI[formato];
+  if (formato === 0 && (/^\s*U/i.test(testo) || (numeri[0]?.length ?? 0) >= 6)) return <small className="guida">UTM: fuso, est di 6 cifre, nord di 7 cifre (32T 396000 4992000)</small>;
+  const meta = (da: number, lettera: string) => <span>{schema.map((vuoto, k) => {
+    const v = numeri[da + k];
+    return <span key={k}>{v === undefined ? vuoto : <b>{k ? ' ' : ''}{v}{vuoto.slice(-1) === '_' ? '' : vuoto.trim().slice(-1)}</b>}</span>;
+  })} {lettera}</span>;
+  return <small className="guida" aria-hidden="true">Latitudine {meta(0, 'N')} · Longitudine {meta(schema.length, 'E')}</small>;
+}
+
 /** Tre formati dello stesso punto: se ne scrive uno, gli altri si compilano. */
 export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, spente }: { nome: string; valore?: string | null; titolo: string; obbligatorie?: boolean; spente?: boolean }) {
   const inizio = leggiCoordinate(valore);
@@ -19,6 +31,7 @@ export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, sp
   // Il campo scritto dall'operatore si distingue da quelli calcolati.
   const [scritto, setScritto] = useState(formatoDi(valore));
   const punto = leggiCoordinate(dato);
+  const [attivo, setAttivo] = useState(-1);
   function scrivi(i: number, testo: string) {
     const p = leggiCoordinate(testo), altri = p ? formati(p) : ['', '', ''];
     setCampi(altri.map((x, k) => (k === i ? testo : x)));
@@ -27,7 +40,7 @@ export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, sp
   }
   return <div className="coordinate intero" role="group" aria-label={titolo}><span className="etichetta-campo">{titolo}</span>
     {!spente && <input type="hidden" name={nome} value={dato} />}
-    <div>{FORMATI.map(([n, esempio], i) => <div key={n}><label>{n}{punto && i === scritto && <b> (inserito)</b>} <input className={!punto ? '' : i === scritto ? 'immesso' : 'convertito'} value={campi[i]} placeholder={esempio} disabled={spente} required={obbligatorie && !spente && i === 0} autoComplete="off" onChange={e => scrivi(i, e.target.value)} onBlur={() => punto && setCampi(formati(punto))} /></label><Copia testo={punto ? formati(punto)[i] : ''} cosa={n.toLowerCase()} /></div>)}</div>
+    <div>{FORMATI.map(([n, esempio], i) => <div key={n}><label>{n}{punto && i === scritto && <b> (inserito)</b>} <input className={!punto ? '' : i === scritto ? 'immesso' : 'convertito'} value={campi[i]} placeholder={esempio} disabled={spente} required={obbligatorie && !spente && i === 0} autoComplete="off" onChange={e => scrivi(i, e.target.value)} onFocus={() => setAttivo(i)} onBlur={() => { setAttivo(-1); if (punto) setCampi(formati(punto)); }} /></label><Copia testo={punto ? formati(punto)[i] : ''} cosa={n.toLowerCase()} />{attivo === i && <Guida formato={i} testo={campi[i]} />}</div>)}</div>
     {dato && !punto && !spente && <p className="nota">Coordinate non ancora complete. Scrivi latitudine e longitudine in uno dei tre campi.</p>}</div>;
 }
 
