@@ -56,3 +56,6 @@ END;
 -- Ultimo punto noto e punto di ultimo avvistamento della persona cercata.
 ALTER TABLE ricerche ADD COLUMN upn TEXT;
 ALTER TABLE ricerche ADD COLUMN pua TEXT;
+
+-- Ultimo messaggio ricevuto dalla chat: serve a nascondere i numeri non piu' attivi.
+ALTER TABLE localizzazioni ADD COLUMN vista TEXT;

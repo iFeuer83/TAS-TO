@@ -10,6 +10,7 @@ import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
 import { RIFERIMENTI } from '@/lib/riferimenti';
+import { scollegaNonPresenti } from '@/lib/posizioni';
 import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
 import { faiArrivare, inventa } from '@/lib/simulazione';
@@ -244,6 +245,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
     evento(u, id, `chiusura:${randomUUID()}`, ora, 'UCL', `Chiusura della ricerca: ${nomeMotivo(motivo).toLowerCase()}. Relazione ${x.rel}/${x.anno}.`),
     traccia(u, 'ricerca chiusa', id)
   ]);
+  await scollegaNonPresenti();
   aggiorna();
   redirect(r.prova && u.ruolo !== 'admin' ? '/' : `/ricerca/${id}/telegram`);
 }
@@ -289,6 +291,7 @@ export async function eliminaRicerca(f: FormData): Promise<Esito> {
     ...(persone === 'elimina' ? [svuotaRisposte(adesso(-ORE_RECENTI * 60))] : []),
     traccia(u, 'ricerca eliminata', id, { comune: r.comune, localita: r.localita, relazione: r.numero_relazione, anno: r.anno_relazione, inizio: r.inizio, soccorritori: n, persone })
   ]);
+  await scollegaNonPresenti();
   aggiorna();
 }
 
@@ -696,6 +699,7 @@ export async function eliminaSimulazione(f: FormData): Promise<Esito> {
   const id = numero(f, 'id');
   if (!id || !(await leggi('SELECT 1 FROM simulazioni WHERE id = ?', [id])).length) return { errore: 'Simulazione non trovata.' };
   await scrivi([...cancella(id), traccia(u, 'simulazione eliminata', id)]);
+  await scollegaNonPresenti();
   aggiorna();
   redirect('/');
 }

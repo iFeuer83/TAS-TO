@@ -85,6 +85,7 @@ export async function ricevi(m: Messaggio, modificato: boolean) {
     if (!modificato) await rispondi(m.chat.id, 'Non sono riuscito a registrare. Riprova; se non funziona avvisa via radio.');
   }
   // Gli aggiornamenti della diretta sono troppi: si annotano solo se qualcosa va storto.
+  await scrivi([{ sql: 'UPDATE localizzazioni SET vista = ? WHERE chat_id = ?', args: [adesso(), m.chat.id] }]).catch(() => {});
   if (errore || !modificato) await scrivi([{ sql: 'INSERT INTO bot_eventi (quando, chat_id, cosa, stato, errore) VALUES (?,?,?,?,?)', args: [adesso(), m.chat.id, cosa, stato, errore] }]).catch(() => {});
 }
 

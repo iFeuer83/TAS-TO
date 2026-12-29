@@ -61,3 +61,11 @@ export async function pulisciSegnalazioni(f: FormData): Promise<{ errore?: strin
   console.log('pulizia segnalazioni', u.nome, cosa, id || rid);
   revalidatePath('/', 'layout');
 }
+
+/** Toglie un numero da abbinare (o quelli elencati). Chi serve si ricollega condividendo di nuovo il numero al bot. */
+export async function rimuoviNumeri(f: FormData): Promise<{ errore?: string } | void> {
+  await richiediUtente();
+  const ids = f.getAll('chat_id').map(Number).filter(Boolean);
+  if (ids.length) await scrivi(ids.map(id => ({ sql: 'DELETE FROM localizzazioni WHERE chat_id = ?', args: [id] })));
+  revalidatePath('/', 'layout');
+}
