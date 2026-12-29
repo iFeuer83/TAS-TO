@@ -168,6 +168,6 @@ input::placeholder, textarea::placeholder { text-transform:none; }
 .cartina.bassa { height:320px; min-height:0; margin-bottom:16px; }
 .riferimento b { display:flex; align-items:center; justify-content:center; width:44px; height:30px; border-radius:6px; border:3px solid #fff; color:#fff; font-size:.85rem; box-shadow:0 1px 4px rgba(0,0,0,.5); position:relative; }
 .riferimento b::after { content:''; position:absolute; left:50%; top:100%; margin:3px 0 0 -6px; border:6px solid transparent; border-top-color:inherit; }
-.riferimento.upn b { background:#0b4fa8; } .riferimento.upn b::after { border-top-color:#0b4fa8; } .riferimento.pua b { background:#7b1fa2; } .riferimento.pua b::after { border-top-color:#7b1fa2; }
+.riferimento.upn b { background:#d10000; } .riferimento.upn b::after { border-top-color:#d10000; } .riferimento.pua b { background:#d10000; } .riferimento.pua b::after { border-top-color:#d10000; }
 @media print { .cartina.bassa { display:none; } }
 .tracce-nomi { background:#eef3fb; border:1px solid #b9cbe8; border-radius:8px; padding:8px 12px; margin:0 0 12px; } .tracce-nomi ul { list-style:none; margin:6px 0 0; padding:0; } .tracce-nomi li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:3px 0; } .tracce-nomi code { font-size:1.05rem; font-weight:700; user-select:all; overflow-wrap:anywhere; }

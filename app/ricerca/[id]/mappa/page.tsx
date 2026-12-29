@@ -25,7 +25,7 @@ export default async function PaginaMappa({ params }: { params: Promise<{ id: st
   return (<><Testata utente={utente} ricerca={r} attiva="mappa" /><Aggiorna /><main className="ampio">
     <h1>Posizioni <small>{punti.length} sulla mappa</small></h1>
     <Mappa punti={punti} segni={segni} riferimenti={riferimenti(r)} percorsi={percorsi.map(t => ({ ...t, nome: `${t.nome} · ${squadra.get(t.id) ?? 'senza squadra'}` }))} centro={p ? [p.lat, p.lon] : null} />
-    <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti . Giallo: reperto. Azzurro: punto di interesse. Rosso grande: SOS. Segnaposto UPN (blu) e PUA (viola): persona cercata.</p>
+    <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti . Giallo: reperto. Azzurro: punto di interesse. Rosso grande: SOS. Segnaposto rossi UPN e PUA: persona cercata.</p>
     {percorsi.length > 0 && <section className="scheda"><h2>Percorsi ({percorsi.length})</h2><ul className="percorsi">{percorsi.map(t => {
       const url = `/ricerca/${r.id}/tracce?persona=${encodeURIComponent(t.id)}&formato=`;
       return <li key={t.id}><span><strong>{t.nome}</strong>{squadra.get(t.id) && ` · ${squadra.get(t.id)}`}</span><span><a className="bottone" href={`${url}gpx`}>GPX</a> <a className="bottone" href={`${url}kml`}>KML</a></span></li>;
