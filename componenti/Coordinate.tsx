@@ -35,7 +35,7 @@ const soloCifre = (x: string) => x.replace(/\D/g, '');
 const caselle = (p: Punto, formato: number) => formati(p)[formato].split(' N, ').map(x => x.replace(/ E$/, ''));
 
 /** Latitudine e longitudine separate, nel formato scelto; gli altri due si calcolano. */
-export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, spente }: { nome: string; valore?: string | null; titolo: string; obbligatorie?: boolean; spente?: boolean }) {
+export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, spente, compatto }: { nome: string; valore?: string | null; titolo: string; obbligatorie?: boolean; spente?: boolean; compatto?: boolean }) {
   const inizio = leggiCoordinate(valore);
   const [formato, setFormato] = useState(formatoDi(valore));
   const [campi, setCampi] = useState<string[]>(inizio ? caselle(inizio, formatoDi(valore)) : ['', '']);
@@ -75,14 +75,16 @@ export default function CampoCoordinate({ nome, valore, titolo, obbligatorie, sp
     setCampi(p ? caselle(p, f) : ['', '']);
   }
 
-  return <div className="coordinate intero" role="group" aria-label={titolo}><span className="etichetta-campo">{titolo}</span>
+  return <div className={`coordinate intero ${compatto ? 'compatto' : ''}`} role="group" aria-label={titolo}><span className="etichetta-campo">{titolo}</span>
     {!spente && <input type="hidden" name={nome} value={dato} />}
-    <div className="formati">{NOMI_FORMATO.map((n, k) => <button type="button" key={n} aria-pressed={k === formato} disabled={spente} onClick={() => cambia(k)}>{n}</button>)}</div>
+    {compatto ? <select className="formati" aria-label={`Formato ${titolo}`} value={formato} disabled={spente} onChange={e => cambia(Number(e.target.value))}>{NOMI_FORMATO.map((n, k) => <option key={n} value={k}>{n}</option>)}</select>
+      : <div className="formati">{NOMI_FORMATO.map((n, k) => <button type="button" key={n} aria-pressed={k === formato} disabled={spente} onClick={() => cambia(k)}>{n}</button>)}</div>}
     <div className="due">{['Latitudine', 'Longitudine'].map((n, i) => <label key={n}>{n}
       <span><input ref={i ? lonRef : undefined} inputMode="numeric" autoComplete="off" disabled={spente} required={obbligatorie && !spente} value={campi[i]} placeholder={ESEMPIO[formato][i]}
         onChange={e => scrivi(i, e.target, ((e.nativeEvent as InputEvent).inputType ?? '').startsWith('delete'))} /><b>{i ? 'E' : 'N'}</b></span></label>)}</div>
-    <label className="incolla">Oppure incolla coordinate già pronte (Google Maps, UTM…) <input value={incollate} autoComplete="off" disabled={spente} onChange={e => incolla(e.target.value)} /></label>
-    {punto && !spente && <ul>{formati(punto).map((v, k) => <li key={k} className={k === formato ? 'immesso' : 'convertito'}><span><small>{NOMI_FORMATO[k]}</small>{v}</span><Copia testo={v} cosa={NOMI_FORMATO[k].toLowerCase()} /></li>)}</ul>}
+    <label className="incolla">{compatto ? '' : 'Oppure incolla coordinate già pronte (Google Maps, UTM…) '}<input placeholder={compatto ? 'Oppure incolla da Google Maps o UTM' : undefined} aria-label="Incolla coordinate" value={incollate} autoComplete="off" disabled={spente} onChange={e => incolla(e.target.value)} /></label>
+    {punto && !spente && (compatto ? <details><summary>Altri formati e copia</summary><ul>{formati(punto).map((v, k) => <li key={k} className={k === formato ? 'immesso' : 'convertito'}><span><small>{NOMI_FORMATO[k]}</small>{v}</span><Copia testo={v} cosa={NOMI_FORMATO[k].toLowerCase()} /></li>)}</ul></details>
+      : <ul>{formati(punto).map((v, k) => <li key={k} className={k === formato ? 'immesso' : 'convertito'}><span><small>{NOMI_FORMATO[k]}</small>{v}</span><Copia testo={v} cosa={NOMI_FORMATO[k].toLowerCase()} /></li>)}</ul>)}
     {dato && !punto && !spente && <p className="nota">Coordinate non ancora complete o fuori dall&apos;Italia.</p>}</div>;
 }
 

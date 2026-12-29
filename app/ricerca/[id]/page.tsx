@@ -46,7 +46,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       <h2>Persona cercata: UPN e PUA</h2><input type="hidden" name="id" value={r.id} />
       <p className="nota">Serve almeno uno dei due punti, meglio entrambi.</p>
       {!r.upn && !r.pua && <p className="avviso">Nessun punto inserito.</p>}
-      <div className="campi">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate key={k} nome={k} titolo={`${sigla} · ${nome}`} valore={r[k]} />)}</div>
+      <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate compatto key={k} nome={k} titolo={`${sigla} · ${nome}`} valore={r[k]} />)}</div>
       {!chiusa && <button className="primario">Salva punti</button>}
     </Modulo>
     {punti.length > 0 && <Mappa key={punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} centro={null} />}</div>
