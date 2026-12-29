@@ -3,7 +3,7 @@ import { leggi } from './db';
 import type { Chiusura } from './esito';
 import { nomeSquadra, type Componente, type Missione, type Squadra } from './squadre';
 
-export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; coordinate: string | null; upn: string | null; pua: string | null; prova: number; inizio: string | null };
+export type Ricerca = { id: number; comune: string; localita: string | null; numero_relazione: string | null; anno_relazione: number | null; stato: 'aperta' | 'chiusa'; coordinate: string | null; upn: string | null; pua: string | null; prova: number; inizio: string | null; ritrovata_dove?: string | null };
 export type Turno = { id: number; ricerca_id: number; turno_tas: string | null; inizio: string; fine: string | null; telefono_pca: string | null; canale_uhf: string | null; canale_vhf: string | null; turno_servizio: string | null; funzionario: string | null; capo_turno: string | null; operatori_tas2: string | null };
 export type Presenza = { id: string; ricerca_id: number | null; nominativo: string; grado: string | null; ente: string | null; specializzazione: string | null; provenienza: string | null; cellulare: string | null; arrivo: string | null; partenza: string | null; da_controllare: number; motivi: string | null };
 export type Sospesa = { id: string; nominativo: string; motivi: string | null; partenza: string };
@@ -29,7 +29,7 @@ export const ricerche = () => leggi<Ricerca & { presenti: number; totale: number
 
 export async function ricerca(id: number) {
   const [r] = await leggi<Ricerca>(
-    `SELECT id, comune, localita, numero_relazione, anno_relazione, stato, coordinate, upn, pua, prova,
+    `SELECT id, comune, localita, numero_relazione, anno_relazione, stato, coordinate, upn, pua, prova, ritrovata_dove,
        (SELECT MIN(inizio) FROM turni WHERE ricerca_id = ricerche.id) inizio
      FROM ricerche WHERE id = ?`, [id]);
   return r as Ricerca | undefined;
