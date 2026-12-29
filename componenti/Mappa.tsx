@@ -36,12 +36,12 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       for (const p of punti) L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(scritta(p.squadra ? `${p.nome} · ${p.squadra}` : p.nome), { permanent: true, direction: 'top' }).addTo(s.strato);
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Area di ricerca secondo le procedure: 1 km di raggio attorno a UPN e PUA.
-      for (const p of riferimenti) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
+      for (const p of riferimenti.filter(x => x.sigla !== 'RIT')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
       // UPN e PUA hanno un segnaposto con la sigla, diverso dai punti dei soccorritori. L'HTML e' fisso.
       for (const p of riferimenti) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `riferimento ${p.sigla.toLowerCase()}`, html: `<b>${p.sigla}</b>`, iconSize: [44, 30], iconAnchor: [22, 38] }), zIndexOffset: 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       // Gli estremi dei cerchi, perche' l'area di ricerca resti tutta nell'inquadratura.
-      const bordi = riferimenti.flatMap(p => { const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
+      const bordi = riferimenti.flatMap(p => { if (p.sigla === 'RIT') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
       const tutti = [...punti, ...segni, ...bordi].map(p => [p.lat, p.lon] as [number, number]);
       if (piccola) s.mappa.invalidateSize();
       if ((piccola || !s.inquadrata) && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }

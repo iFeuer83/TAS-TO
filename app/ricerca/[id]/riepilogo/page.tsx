@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const tutte = await squadre(t, turni), ora = adesso();
-  const conMappa = await localizzazione() && r.stato === 'aperta';
+  const conMappa = await localizzazione() && (r.stato === 'aperta' || riferimenti(r).length > 0);
   const collegati = conMappa ? (await posizioni(r.id)).collegati : [];
   // Un punto per squadra non rientrata: la posizione piu' recente tra i suoi componenti.
   const punti = tutte.filter(s => !s.rientro).flatMap(s => {
