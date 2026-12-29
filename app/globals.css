@@ -165,3 +165,8 @@ input::placeholder, textarea::placeholder { text-transform:none; }
 .coordinate ul { list-style:none; margin:10px 0 0; padding:0; } .coordinate li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid var(--linea); } .coordinate li small { display:block; color:var(--muto); } .coordinate li.immesso { font-weight:700; } .coordinate .nota { margin:6px 0 0; }
 .squadra.non-battuta { border:3px solid #c01825; border-top-width:8px; background:#fdeeee; } .stato.non-battuta { background:#c01825; color:#fff; } .esito-negativo { color:#c01825; text-transform:uppercase; }
 .riepilogo tbody tr.non-battuta td { background:#fbdcdc; } @media print { .riepilogo tbody tr.non-battuta td:nth-child(3) { font-weight:700; text-decoration:underline; } }
+.cartina.bassa { height:320px; min-height:0; margin-bottom:16px; }
+.riferimento b { display:flex; align-items:center; justify-content:center; width:44px; height:30px; border-radius:6px; border:3px solid #fff; color:#fff; font-size:.85rem; box-shadow:0 1px 4px rgba(0,0,0,.5); position:relative; }
+.riferimento b::after { content:''; position:absolute; left:50%; top:100%; margin:3px 0 0 -6px; border:6px solid transparent; border-top-color:inherit; }
+.riferimento.upn b { background:#0b4fa8; } .riferimento.upn b::after { border-top-color:#0b4fa8; } .riferimento.pua b { background:#7b1fa2; } .riferimento.pua b::after { border-top-color:#7b1fa2; }
+@media print { .cartina.bassa { display:none; } }

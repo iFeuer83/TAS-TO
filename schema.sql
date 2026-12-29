@@ -52,3 +52,7 @@ CREATE TABLE IF NOT EXISTS bot_eventi (id INTEGER PRIMARY KEY, quando TEXT NOT N
 CREATE TRIGGER IF NOT EXISTS presenze_maiuscole AFTER INSERT ON presenze BEGIN
   UPDATE presenze SET nominativo = upper(nominativo), grado = upper(grado), provenienza = upper(provenienza) WHERE id = NEW.id;
 END;
+
+-- Ultimo punto noto e punto di ultimo avvistamento della persona cercata.
+ALTER TABLE ricerche ADD COLUMN upn TEXT;
+ALTER TABLE ricerche ADD COLUMN pua TEXT;

@@ -8,6 +8,7 @@ import { Stato, Tappa } from '@/componenti/Squadre';
 import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
 import { squadre } from '@/lib/dati';
+import { riferimenti } from '@/lib/riferimenti';
 import { luogo } from '@/lib/luogo';
 import { contesto } from '@/lib/pagina';
 import { localizzazione, posizioni } from '@/lib/posizioni';
@@ -29,7 +30,7 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
     <div className="testa-riepilogo">
       <div className="intestazione"><Intestazione titolo="Riepilogo squadre" r={r} t={t} /></div>
       {conMappa && <Link href={`/ricerca/${r.id}/mappa`} className="anteprima solo-schermo" aria-label="Apri la pagina Posizioni">
-        <Mappa piccola punti={punti} segni={[]} percorsi={[]} centro={p ? [p.lat, p.lon] : null} />
+        <Mappa piccola punti={punti} segni={[]} riferimenti={riferimenti(r)} percorsi={[]} centro={p ? [p.lat, p.lon] : null} />
         <span>{punti.length ? `${punti.length === 1 ? '1 squadra' : `${punti.length} squadre`} sulla mappa` : 'Nessuna squadra con posizione'} · apri ›</span></Link>}
     </div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/riepilogo`} />

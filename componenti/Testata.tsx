@@ -26,6 +26,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
         {ricerca && <span className="titolo" title={`${ricerca.comune}${ricerca.localita ? `, ${ricerca.localita}` : ''}`}>{ricerca.comune}{ricerca.localita && `, ${ricerca.localita}`}{ricerca.stato === 'chiusa' && ' (chiusa)'}</span>}
         {ricerca && <Link href={`/ricerca/${ricerca.id}${q}#relazione`} className="relazione"><i className={`led ${ricerca.numero_relazione ? 'verde' : 'manca'}`} />
           {ricerca.numero_relazione ? `Relazione ${ricerca.numero_relazione}/${ricerca.anno_relazione}` : 'N. relazione mancante'}</Link>}
+        {ricerca?.stato === 'aperta' && !ricerca.upn && !ricerca.pua && <Link href={`/ricerca/${ricerca.id}${q}#punti`} className="relazione"><i className="led manca" />UPN/PUA mancanti</Link>}
         {p && <MeteoTestata luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} />}
         <span className="utente">{utente.nome}{utente.ruolo === 'admin' && <Link href="/utenti">Impostazioni</Link>}
           <form action={esci}><button className="testo">Esci</button></form></span>

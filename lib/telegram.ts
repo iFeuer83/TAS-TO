@@ -1,5 +1,6 @@
 import 'server-only';
 import { leggiCoordinate } from './coordinate';
+import { RIFERIMENTI } from './riferimenti';
 import { chiusura, cronologico, presenti, type Ricerca, type Turno } from './dati';
 import { leggi } from './db';
 import { CODICI, nomeMotivo } from './esito';
@@ -66,7 +67,7 @@ export async function bozza(r: Ricerca, t: Turno) {
   if (battute.length) righe.push(`Battute: ${battute.join(', ')}`);
   const nuovi = eventi.filter(e => e.importante && !e.annullata && (!ultimo[0] || e.quando >= ultimo[0].quando));
   if (nuovi.length) righe.push('', 'Da segnalare:', ...nuovi.map(rigaEvento));
-  if (!chiusa && mappa(r.coordinate)) righe.push('', `Zona della ricerca: ${mappa(r.coordinate)}`);
+  if (!chiusa) for (const [k, sigla, nome] of RIFERIMENTI) if (mappa(r[k])) righe.push('', `${nome} (${sigla}): ${mappa(r[k])}`);
   if (!chiusa && t.telefono_pca) righe.push('', `Telefono PCA: ${t.telefono_pca}`);
   return {
     testo: righe.join('\n'),

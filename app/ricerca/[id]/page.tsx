@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { salvaRicerca, salvaTurno } from '@/app/azioni';
+import { salvaRicerca, salvaRiferimenti, salvaTurno } from '@/app/azioni';
 import Aggiorna from '@/componenti/Aggiorna';
 import InAttesa from '@/componenti/InAttesa';
 import CampoCoordinate from '@/componenti/Coordinate';
 import Esiti from '@/componenti/Esiti';
+import Mappa from '@/componenti/Mappa';
+import { RIFERIMENTI, riferimenti } from '@/lib/riferimenti';
 import Modulo from '@/componenti/Modulo';
 import OperatoriTas from '@/componenti/OperatoriTas';
 import TelefonoPca from '@/componenti/TelefonoPca';
@@ -21,6 +23,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
   const [attesa, qui, attive, c, operatori, telefoni] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca()]);
+  const punti = riferimenti(r);
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;
@@ -35,11 +38,18 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <label>Numero relazione <input name="numero_relazione" defaultValue={r.numero_relazione ?? ''} className={r.numero_relazione ? '' : 'manca'} /></label>
         <label>Anno <input name="anno_relazione" type="number" min={2000} max={2100} defaultValue={r.anno_relazione ?? Number((r.inizio ?? adesso()).slice(0, 4))} /></label>
         <label className="largo">Località (facoltativa) <input name="localita" defaultValue={r.localita ?? ''} /></label>
-        <CampoCoordinate nome="coordinate" titolo="Coordinate della zona, per il meteo (facoltative)" valore={r.coordinate} />
       </div>
       <p className="nota">Meteo: previsioni automatiche <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0). Non sostituiscono le allerte ufficiali di <a href="https://www.arpa.piemonte.it/temi/meteo" target="_blank" rel="noreferrer">Arpa Piemonte</a>.</p>
       {!chiusa && <button className="primario">Salva</button>}
     </Modulo></div>
+    <div id="punti"><Modulo key={`p${chiusa}`} azione={salvaRiferimenti} className={`scheda ${chiusa ? 'ferma' : ''}`}>
+      <h2>Persona cercata: UPN e PUA</h2><input type="hidden" name="id" value={r.id} />
+      <p className="nota">Serve almeno uno dei due punti, meglio entrambi.</p>
+      {!r.upn && !r.pua && <p className="avviso">Nessun punto inserito.</p>}
+      <div className="campi">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate key={k} nome={k} titolo={`${sigla} · ${nome}`} valore={r[k]} />)}</div>
+      {!chiusa && <button className="primario">Salva punti</button>}
+    </Modulo>
+    {punti.length > 0 && <Mappa key={punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} centro={null} />}</div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}`} />
     <Modulo key={`t${t.id}${chiusa}`} azione={salvaTurno} className={`scheda ${chiusa ? 'ferma' : ''}`}>
       <h2>Turno {turni.indexOf(t) + 1}</h2>

@@ -9,6 +9,7 @@ import { ESEMPI, leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
 import { MAX_COMPONENTI, MISSIONI, nomeSquadra, PROPRIO, prossima, pulisciGps, TAPPE, TIPI, type Orari, type Squadra, type Tappa } from '@/lib/squadre';
 import { CANALI_VHF, CODICI, MOTIVI, nomeCodice, nomeMotivo, RIAPERTURE, TURNI_TAS } from '@/lib/esito';
+import { RIFERIMENTI } from '@/lib/riferimenti';
 import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
 import { faiArrivare, inventa } from '@/lib/simulazione';
@@ -127,14 +128,29 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id');
   if (!await aperta(id)) return { errore: CHIUSA };
-  const coord = testo(f, 'coordinate');
-  if (coord && !leggiCoordinate(coord)) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
   const { rel, anno } = x;
   await scrivi([
-    { sql: 'UPDATE ricerche SET localita = ?, coordinate = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [maiuscolo(testo(f, 'localita')), salvabile(coord), rel, rel ? anno : null, id] },
+    { sql: 'UPDATE ricerche SET localita = ?, numero_relazione = ?, anno_relazione = ? WHERE id = ?', args: [maiuscolo(testo(f, 'localita')), rel, rel ? anno : null, id] },
     traccia(u, 'ricerca modificata', id, { rel, anno })
+  ]);
+  aggiorna();
+}
+
+/** UPN e PUA: ne serve almeno uno. Ogni punto finisce anche nel cronologico. */
+export async function salvaRiferimenti(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const id = numero(f, 'id');
+  if (!await aperta(id)) return { errore: CHIUSA };
+  const punti = RIFERIMENTI.map(([k, sigla, nome]) => ({ k, sigla, nome, scritto: testo(f, k) }));
+  const errato = punti.find(p => p.scritto && !leggiCoordinate(p.scritto));
+  if (errato) return { errore: `${errato.sigla}: coordinate incomplete o non riconosciute.` };
+  if (!punti.some(p => p.scritto)) return { errore: 'Inserisci almeno uno dei due punti: UPN o PUA.' };
+  await scrivi([
+    { sql: 'UPDATE ricerche SET upn = ?, pua = ? WHERE id = ?', args: [...punti.map(p => salvabile(p.scritto)), id] },
+    ...punti.map(p => p.scritto ? evento(u, id, p.k, adesso(), 'UCL', `${p.nome} (${p.sigla}) della persona cercata.`, salvabile(p.scritto), true) : annullaAutomatico(id, p.k)),
+    traccia(u, 'punti UPN/PUA salvati', id)
   ]);
   aggiorna();
 }
@@ -198,6 +214,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   if (!r) return { errore: CHIUSA };
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
+  if (!r.upn && !r.pua) return { errore: 'Per chiudere serve almeno un punto tra UPN e PUA: inseriscilo in Gestione ricerca.' };
   if (!x.rel) return { errore: 'Per chiudere serve il numero di relazione.' };
   const motivo = testo(f, 'motivo'), note = maiuscolo(String(f.get('note_chiusura') ?? '').trim() || null);
   if (!MOTIVI.some(([k]) => k === motivo)) return { errore: 'Indica perché si chiude la ricerca.' };
