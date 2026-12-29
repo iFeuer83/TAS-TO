@@ -22,7 +22,7 @@ const manda = (testo: string) => ({ text: testo, request_location: true });
 
 const ATTIVA = 'Per farti seguire:\n1. tocca la graffetta 📎 qui sotto\n2. scegli "Posizione"\n3. scegli "Condividi posizione in tempo reale"\n4. scegli "Fino alla disattivazione" (o 8 ore)\n\nPoi puoi mettere il telefono in tasca.';
 const FERMA = 'Per fermare la posizione: tocca in questa chat la mappa che hai condiviso, oppure la barra in alto, e scegli "Interrompi condivisione".';
-const AIUTO = 'USA SUBITO LA RADIO o chiama il 112. Questo messaggio funziona solo con la rete dati e se un operatore lo sta guardando.';
+const AIUTO = 'USA SUBITO LA RADIO o chiama l\'UCL. Questo messaggio funziona solo con la rete dati e se un operatore lo sta guardando.';
 
 export const rispondi = (chat: number, text: string, reply_markup: object = MENU) => bot('sendMessage', { chat_id: chat, text, reply_markup }, 'TELEGRAM_LOCATOR_TOKEN');
 const stato = (chat: number, x: string | null) => scrivi([{ sql: 'UPDATE localizzazioni SET stato = ? WHERE chat_id = ?', args: [x, chat] }]);
