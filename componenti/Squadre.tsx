@@ -23,7 +23,7 @@ export function Tappa({ s, ricercaId }: { s: Squadra; ricercaId: number }) {
     <button className={`primario ${attesa(s) ? `lampeggia attende-${attesa(s)!.classe}` : ''}`} name="tappa" value={p[0]}>{p[1]} ora</button></Modulo>;
 }
 export function Stato({ s, adesso }: { s: Squadra; adesso: string }) {
-  if (s.rientro) return <span className="stato rientrata">Rientrata</span>;
+  if (s.rientro) return s.esito === 'non battuta' ? <span className="stato non-battuta">Rientrata: non battuta</span> : <span className="stato rientrata">Rientrata</span>;
   if (!s.uscita) return <span className="stato">Pronta</span>;
   const testo = s.termine_battuta ? 'In rientro, battuta di' : s.inizio_battuta ? 'In battuta da' : 'Uscita da';
   const colore = s.termine_battuta ? 'in-rientro' : oltreLimite(s, adesso) ? 'oltre pulsa' : s.inizio_battuta ? 'in-battuta' : 'fuori';
@@ -45,14 +45,14 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
   const scheda = (s: Squadra) => {
     const a = bloccato ? null : attesa(s);
     return (
-      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''} ${s.inizio_battuta && !s.termine_battuta && !s.rientro ? 'battuta' : ''} ${a ? `attende attende-${a.classe}` : ''}`}>
+      <section key={s.id} className={`scheda squadra ${eFuori(s) ? 'fuori' : ''} ${oltreLimite(s, adesso) ? 'oltre' : ''} ${s.inizio_battuta && !s.termine_battuta && !s.rientro ? 'battuta' : ''} ${a ? `attende attende-${a.classe}` : ''} ${s.rientro && s.esito === 'non battuta' ? 'non-battuta' : ''}`}>
         <header><Icona di={s.tipo} lato={52} /><h2>{nomeSquadra(s)} <small>{s.missione && <Icona di={s.missione[0]} lato={18} />} {s.missione ? `Mission ${s.missione}` : 'Mission da assegnare'}</small></h2><Stato s={s} adesso={adesso} /></header>
         {a && <p className="richiamo solo-schermo">{a.testo}</p>}
         {altri(missioni.find(m => m.id === s.missione_id), s).length > 0 && <p className="nota">{s.missione} assegnata anche a: {altri(missioni.find(m => m.id === s.missione_id), s).map(racconta).join(', ')}</p>}
         <ol>{s.componenti.map((c, i) => <li key={c.presenza_id}><strong>{c.nominativo}</strong>{i === 0 && <em> team leader</em>}<small>{[c.ente, c.specializzazione, c.gps && `GPS ${nomeGps(c.gps)}`, c.radio && `radio ${c.radio}`].filter(Boolean).join(', ')}</small></li>)}</ol>
         {!s.rientro && !s.componenti.some(c => c.gps) && <p className="avviso">Manca il GPS: senza, la squadra non può uscire.</p>}
         <dl>{TAPPE.map(([k, t]) => <div key={k}><dt>{t}</dt><dd>{oraBreve(s[k], giorno) || '–'}</dd></div>)}</dl>
-        {(s.esito || s.note) && <p>{s.esito && <strong>Esito: {s.esito}. </strong>}{s.note}</p>}
+        {(s.esito || s.note) && <p>{s.esito && <strong className={s.esito === 'non battuta' ? 'esito-negativo' : ''}>Esito: {s.esito}. </strong>}{s.note}</p>}
         <div className="comandi">
           {!bloccato && <><Tappa s={s} ricercaId={ricercaId} />
             <button onClick={() => setAperta({ s, cosa: 'orari' })}>Orari ed esito</button>
