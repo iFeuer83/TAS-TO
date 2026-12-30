@@ -187,3 +187,4 @@ input::placeholder, textarea::placeholder { text-transform:none; }
 .riferimento.rit.india4 b { background:#000; } .riferimento.rit.india4 b::after { border-top-color:#000; }
 .riferimento.ucl svg { filter:drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
 .due-punti { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); }
+.coordinate.compatto > .etichetta-campo { grid-column:1/-1; min-height:2.6em; } .coordinate.compatto > select.formati { grid-column:1/-1; width:100%; }
