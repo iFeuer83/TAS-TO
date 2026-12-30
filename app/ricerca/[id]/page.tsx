@@ -43,10 +43,10 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       {!chiusa && <button className="primario">Salva</button>}
     </Modulo></div>
     <div id="punti"><Modulo key={`p${chiusa}`} azione={salvaRiferimenti} className={`scheda ${chiusa ? 'ferma' : ''}`}>
-      <h2>Persona cercata: UPN e PUA</h2><input type="hidden" name="id" value={r.id} />
-      <p className="nota">Serve almeno uno dei due punti, meglio entrambi.</p>
-      {!r.upn && !r.pua && <p className="avviso">Nessun punto inserito.</p>}
-      <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate compatto key={k} nome={k} titolo={`${sigla} · ${nome}`} valore={r[k]} />)}</div>
+      <h2>Punti sulla mappa: UPN, PUA e UCL</h2><input type="hidden" name="id" value={r.id} />
+      <p className="nota">Della persona cercata serve almeno uno tra UPN e PUA, meglio entrambi.</p>
+      {!r.upn && !r.pua && <p className="avviso">UPN e PUA non ancora inseriti.</p>}
+      <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate compatto key={k} nome={k} titolo={sigla === 'UCL' ? nome : `${sigla} · ${nome}`} valore={r[k]} />)}</div>
       {!chiusa && <button className="primario">Salva punti</button>}
     </Modulo>
     {punti.length > 0 && <Mappa key={punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} centro={null} />}</div>

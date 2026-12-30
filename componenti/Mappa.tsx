@@ -13,6 +13,8 @@ const SEGNI: Record<string, string> = { SOS: '#ff0000', Reperto: '#ffb300', 'Pun
 
 const NESSUNO: Riferimento[] = [];
 const RAGGIO = 1000;
+// Furgone rosso dell'Unita' di Comando Locale, con la sigla sulla fiancata e il lampeggiante blu.
+const FURGONE = '<svg viewBox="0 0 52 36" width="52" height="36"><path d="M2 9q0-3 3-3h31q2 0 3.5 2l7 9 3 2q1.500 1 1.500 3v7H2z" fill="#c01825" stroke="#fff" stroke-width="2"/><path d="M37 10l6 8h-8v-8z" fill="#cfe6ff"/><rect x="20" y="1" width="9" height="5" rx="2" fill="#1479ff" stroke="#fff"/><text x="17" y="22" font-size="12" font-weight="bold" font-family="Arial" fill="#fff" text-anchor="middle">UCL</text><g fill="#1c2126" stroke="#fff" stroke-width="2"><circle cx="13" cy="29" r="5"/><circle cx="40" cy="29" r="5"/></g></svg>';
 
 export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, riferimenti = NESSUNO }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean; bassa?: boolean; riferimenti?: Riferimento[] }) {
   const dove = useRef<HTMLDivElement>(null);
@@ -36,12 +38,12 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       for (const p of punti) L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(scritta(p.squadra ? `${p.nome} · ${p.squadra}` : p.nome), { permanent: true, direction: 'top' }).addTo(s.strato);
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Area di ricerca secondo le procedure: 1 km di raggio attorno a UPN e PUA.
-      for (const p of riferimenti.filter(x => x.sigla !== 'RIT')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
+      for (const p of riferimenti.filter(x => x.sigla === 'UPN' || x.sigla === 'PUA')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
       // UPN e PUA hanno un segnaposto con la sigla, diverso dai punti dei soccorritori. L'HTML e' fisso.
-      for (const p of riferimenti) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `riferimento ${p.sigla.toLowerCase()} ${p.codice === null || p.codice === undefined ? '' : `india${p.codice}`}`, html: `<b>${p.sigla}</b>`, iconSize: [44, 30], iconAnchor: [22, 38] }), zIndexOffset: 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
+      for (const p of riferimenti) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `riferimento ${p.sigla.toLowerCase()} ${p.codice === null || p.codice === undefined ? '' : `india${p.codice}`}`, html: p.sigla === 'UCL' ? FURGONE : `<b>${p.sigla}</b>`, ...(p.sigla === 'UCL' ? { iconSize: [52, 36] as [number, number], iconAnchor: [26, 34] as [number, number] } : { iconSize: [44, 30] as [number, number], iconAnchor: [22, 38] as [number, number] }) }), zIndexOffset: 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       // Gli estremi dei cerchi, perche' l'area di ricerca resti tutta nell'inquadratura.
-      const bordi = riferimenti.flatMap(p => { if (p.sigla === 'RIT') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
+      const bordi = riferimenti.flatMap(p => { if (p.sigla === 'RIT' || p.sigla === 'UCL') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
       const tutti = [...punti, ...segni, ...bordi].map(p => [p.lat, p.lon] as [number, number]);
       if (piccola) s.mappa.invalidateSize();
       if ((piccola || !s.inquadrata) && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }

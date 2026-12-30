@@ -147,11 +147,11 @@ export async function salvaRiferimenti(f: FormData): Promise<Esito> {
   const punti = RIFERIMENTI.map(([k, sigla, nome]) => ({ k, sigla, nome, scritto: testo(f, k) }));
   const errato = punti.find(p => p.scritto && !leggiCoordinate(p.scritto));
   if (errato) return { errore: `${errato.sigla}: coordinate incomplete o non riconosciute.` };
-  if (!punti.some(p => p.scritto)) return { errore: 'Inserisci almeno uno dei due punti: UPN o PUA.' };
+  if (!punti.some(p => p.scritto)) return { errore: 'Inserisci almeno un punto.' };
   await scrivi([
-    { sql: 'UPDATE ricerche SET upn = ?, pua = ? WHERE id = ?', args: [...punti.map(p => salvabile(p.scritto)), id] },
-    ...punti.map(p => p.scritto ? evento(u, id, p.k, adesso(), 'UCL', `${p.nome} (${p.sigla}) della persona cercata.`, salvabile(p.scritto), true) : annullaAutomatico(id, p.k)),
-    traccia(u, 'punti UPN/PUA salvati', id)
+    { sql: 'UPDATE ricerche SET upn = ?, pua = ?, ucl = ? WHERE id = ?', args: [...punti.map(p => salvabile(p.scritto)), id] },
+    ...punti.map(p => p.scritto ? evento(u, id, p.k, adesso(), 'UCL', p.k === 'ucl' ? 'Posizione dell\'Unità di Comando Locale.' : `${p.nome} (${p.sigla}) della persona cercata.`, salvabile(p.scritto), true) : annullaAutomatico(id, p.k)),
+    traccia(u, 'punti UPN/PUA/UCL salvati', id)
   ]);
   aggiorna();
 }

@@ -59,3 +59,6 @@ ALTER TABLE ricerche ADD COLUMN pua TEXT;
 
 -- Ultimo messaggio ricevuto dalla chat: serve a nascondere i numeri non piu' attivi.
 ALTER TABLE localizzazioni ADD COLUMN vista TEXT;
+
+-- Posizione dell'Unita' di Comando Locale.
+ALTER TABLE ricerche ADD COLUMN ucl TEXT;
