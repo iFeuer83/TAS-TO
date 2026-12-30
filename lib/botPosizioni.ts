@@ -57,7 +57,7 @@ const DETTAGLI = tastiera([[manda('📍 Invia il punto'), TASTI.fine], [CAMBIA, 
 
 async function aggiungi(id: number, foto?: string, testo?: string) {
   await scrivi([
-    ...(foto ? [{ sql: "UPDATE segnalazioni SET foto = COALESCE(foto || ' ', '') || ? WHERE id = ?", args: [foto, id] }] : []),
+    ...(foto ? [{ sql: "UPDATE segnalazioni SET foto = COALESCE(foto || ' ', '') || ? WHERE id = ?", args: [foto, id] }, { sql: "UPDATE segnalazioni SET presa_il = NULL, presa_da = NULL WHERE id = ? AND tipo <> 'SOS'", args: [id] }] : []),
     ...(testo ? [{ sql: "UPDATE segnalazioni SET testo = substr(COALESCE(testo || ' ', '') || ?, 1, 500) WHERE id = ?", args: [maiuscolo(testo), id] }] : [])
   ]);
   await alCronologico(id);

@@ -16,7 +16,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
   const arrivi = ricerca?.prova ? (await leggi<{ n: number }>('SELECT COUNT(*) n FROM arrivi_prova WHERE simulazione_id = ?', [ricerca.prova]))[0].n : 0;
   const richiamo = ricerca && attiva !== 'telegram' ? await daInviare(ricerca) : null;
   const conMappa = ricerca ? await localizzazione() : null;
-  const sos = await localizzazione() ? await leggi<Sos>("SELECT s.id, s.ricerca_id, s.nominativo, s.squadra, s.quando FROM segnalazioni s JOIN ricerche r ON r.id = s.ricerca_id WHERE s.tipo = 'SOS' AND s.presa_il IS NULL AND r.stato = 'aperta' ORDER BY s.id") : null;
+  const sos = await localizzazione() ? await leggi<Sos>("SELECT s.id, s.ricerca_id, s.tipo, s.nominativo, s.squadra, s.quando, s.foto FROM segnalazioni s JOIN ricerche r ON r.id = s.ricerca_id WHERE s.presa_il IS NULL AND r.stato = 'aperta' ORDER BY s.id") : null;
   const q = turno ? `?turno=${turno}` : '';
   return (
     <>{sos && <Allarme sos={sos} />}<header className="testata solo-schermo">

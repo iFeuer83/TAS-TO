@@ -188,3 +188,4 @@ input::placeholder, textarea::placeholder { text-transform:none; }
 .riferimento.ucl svg { filter:drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
 .due-punti { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); }
 .coordinate.compatto > .etichetta-campo { grid-column:1/-1; min-height:2.6em; } .coordinate.compatto > select.formati { grid-column:1/-1; width:100%; }
+.nuovo-reperto { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; padding:10px; background:#ffd54a; color:#1c2126; font-weight:700; border-bottom:2px solid #8a6100; } .nuovo-reperto a { color:#1c2126; } .nuovo-reperto form { margin:0; }

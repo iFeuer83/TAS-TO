@@ -30,9 +30,10 @@ export default async function PaginaMappa({ params }: { params: Promise<{ id: st
       const url = `/ricerca/${r.id}/tracce?persona=${encodeURIComponent(t.id)}&formato=`;
       return <li key={t.id}><span><strong>{t.nome}</strong>{squadra.get(t.id) && ` · ${squadra.get(t.id)}`}</span><span><a className="bottone" href={`${url}gpx`}>GPX</a> <a className="bottone" href={`${url}kml`}>KML</a></span></li>;
     })}</ul></section>}
-    {segnalate.length > 0 && <section className="scheda"><h2>Segnalazioni ({segnalate.length})</h2><ul>{segnalate.map(s => <li key={s.id}>
+    {segnalate.length > 0 && <section id="segnalazioni" className="scheda"><h2>Segnalazioni ({segnalate.length})</h2>
+      {segnalate.some(s => s.tipo !== 'SOS' && s.lat !== null) && <p>Tutti i reperti e punti: <a className="bottone" href={`/ricerca/${r.id}/tracce?punto=tutti&formato=gpx`}>GPX</a> <a className="bottone" href={`/ricerca/${r.id}/tracce?punto=tutti&formato=kml`}>KML</a></p>}<ul>{segnalate.map(s => <li key={s.id}>
       <strong>{s.tipo}</strong> ore {s.quando.slice(11)} · {s.nominativo}{s.squadra && ` (${s.squadra})`}{s.testo && ` — ${s.testo}`}
-      {s.lat === null ? ' · senza posizione' : <> · <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Google Maps</a></>}
+      {s.lat === null ? ' · senza posizione' : <> · <a href={`https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Google Maps</a> · <a href={`/ricerca/${r.id}/tracce?punto=${s.id}&formato=gpx`}>GPX</a> · <a href={`/ricerca/${r.id}/tracce?punto=${s.id}&formato=kml`}>KML</a></>}
       {s.foto?.split(' ').map((_, n, tutte) => <span key={n}> · <a href={`/ricerca/${r.id}/foto/${s.id}?n=${n}`} target="_blank" rel="noreferrer">Foto{tutte.length > 1 && ` ${n + 1}`}</a></span>)}
       {utente.ruolo === 'admin' && s.tipo !== 'SOS' && ([...(s.foto ? [['foto', 'Elimina foto']] : []), ['punti', 'Elimina']]).map(([cosa, nome]) =>
         <Modulo key={cosa} azione={pulisciSegnalazioni} avviso="" className="tappa" conferma={`${nome}: ${s.tipo} delle ${s.quando.slice(11)}?`}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="cosa" value={cosa} /><button>{nome}</button></Modulo>)}
