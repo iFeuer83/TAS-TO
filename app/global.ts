@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { richiediUtente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
+import { salvabile } from '@/lib/coordinate';
 import { adesso } from '@/lib/tempo';
 import type { Disegno } from '@/lib/gmp';
 
@@ -16,7 +17,20 @@ export async function inviaGlobal(id: number, file: string, salvato: string, dis
   const buoni = disegni.flatMap(d => ['zona', 'linea', 'punto'].includes(d?.tipo) && Array.isArray(d.punti) && d.punti.length > 0 && d.punti.length <= 5000 && d.punti.every(punto)
     ? [{ tipo: d.tipo, nome: String(d.nome).slice(0, 60), stato: String(d.stato).slice(0, 30), punti: d.punti }] : []);
   if (!buoni.length) return { errore: 'Nessun disegno utilizzabile.' };
-  await scrivi([{ sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni, sistema) VALUES (?,?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni, sistema = excluded.sistema',
+  // UPN, PUA e UCL si compilano da soli. Un valore scritto a mano non si tocca: si aggiorna
+  // solo il campo vuoto o quello che aveva messo Global la volta prima.
+  const [prima] = await leggi<{ disegni: string }>('SELECT disegni FROM global_mappa WHERE ricerca_id = ?', [id]);
+  const [ora] = await leggi<Record<'upn' | 'pua' | 'ucl', string | null>>('SELECT upn, pua, ucl FROM ricerche WHERE id = ?', [id]);
+  const dove = (elenco: Disegno[], sigla: string) => {
+    const d = elenco.find(x => x.tipo === 'punto' && (x.nome === 'PCA' ? 'UCL' : x.nome) === sigla);
+    return d ? salvabile(`${d.punti[0][0].toFixed(7)}, ${d.punti[0][1].toFixed(7)}`) : null;
+  };
+  const compila = (['upn', 'pua', 'ucl'] as const).flatMap(k => {
+    const nuovo = dove(buoni, k.toUpperCase()), vecchio = prima ? dove(JSON.parse(prima.disegni), k.toUpperCase()) : null;
+    // Il nome della colonna viene dall'elenco fisso qui sopra.
+    return nuovo && nuovo !== ora[k] && (!ora[k] || ora[k] === vecchio) ? [{ sql: `UPDATE ricerche SET ${k} = ? WHERE id = ?`, args: [nuovo, id] }] : [];
+  });
+  await scrivi([...compila, { sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni, sistema) VALUES (?,?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni, sistema = excluded.sistema',
     args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni), String(sistema).slice(0, 80)] }]);
   revalidatePath('/', 'layout');
   return {};

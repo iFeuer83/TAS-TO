@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LayerGroup, Map as Cartina } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { Riferimento } from '@/lib/riferimenti';
+import { RIFERIMENTI, type Riferimento } from '@/lib/riferimenti';
 import type { Disegno } from '@/lib/gmp';
 
 export type Punto = { id: string; nome: string; squadra: string; lat: number; lon: number; vecchia: boolean };
@@ -30,6 +30,25 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
   // Cosa tenere spento si ricorda nel browser.
   useEffect(() => { try { setSpenti(JSON.parse(localStorage.getItem('mappa-spenti') ?? '[]')); } catch { /* resta tutto acceso */ } }, []);
   const commuta = (k: string) => setSpenti(x => { const y = x.includes(k) ? x.filter(v => v !== k) : [...x, k]; try { localStorage.setItem('mappa-spenti', JSON.stringify(y)); } catch { /* non si ricorda */ } return y; });
+  // UPN, PUA e UCL: se ci sono sia nel gestionale sia in Global se ne mostra uno solo, di norma quello di Global.
+  const [fonte, setFonte] = useState<'global' | 'gestionale'>('global');
+  useEffect(() => { try { if (localStorage.getItem('mappa-fonte') === 'gestionale') setFonte('gestionale'); } catch { /* resta Global */ } }, []);
+  const scegli = (f: 'global' | 'gestionale') => { setFonte(f); try { localStorage.setItem('mappa-fonte', f); } catch { /* non si ricorda */ } };
+  const { mostrati, doppi, lontani } = useMemo(() => {
+    const daGlobal: Riferimento[] = disegni.filter(d => gruppo(d) === 'sigle').map(d => {
+      const sigla = (d.nome === 'PCA' ? 'UCL' : d.nome) as Riferimento['sigla'];
+      return { sigla, nome: `${RIFERIMENTI.find(x => x[1] === sigla)?.[2] ?? sigla} (da Global)`, lat: d.punti[0][0], lon: d.punti[0][1] };
+    });
+    const doppie = riferimenti.filter(r => daGlobal.some(g => g.sigla === r.sigla));
+    const lontani = doppie.flatMap(r => {
+      const m = Math.round(Math.min(...daGlobal.filter(g => g.sigla === r.sigla).map(g => Math.hypot((g.lat - r.lat) * 111132, (g.lon - r.lon) * 111320 * Math.cos(r.lat * Math.PI / 180)))));
+      return m > 50 ? [`${r.sigla} diverso: gestionale e Global distano ${m} m`] : [];
+    });
+    const tengo = (sigla: string) => !doppie.some(r => r.sigla === sigla);
+    return { doppi: doppie.length > 0, lontani, mostrati: fonte === 'global'
+      ? [...daGlobal, ...riferimenti.filter(r => tengo(r.sigla))]
+      : [...riferimenti, ...daGlobal.filter(g => tengo(g.sigla))] };
+  }, [disegni, riferimenti, fonte]);
   useEffect(() => {
     let via = false;
     import('leaflet').then(L => {
@@ -49,10 +68,7 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       const scritta = (t: string) => { const e = document.createElement('span'); e.textContent = t; return e; };
       for (const d of disegni) {
         if (spenti.includes(gruppo(d))) continue;
-        if (gruppo(d) === 'sigle') {
-          L.marker(d.punti[0], { icon: L.divIcon({ className: `riferimento ${d.nome.toLowerCase()}`, html: `<b>${SIGLE.includes(d.nome) ? d.nome : ''}</b>`, iconSize: [44, 30], iconAnchor: [22, 38] }), zIndexOffset: 900 }).bindTooltip(scritta(`${d.nome} (da Global)`), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
-          continue;
-        }
+        if (gruppo(d) === 'sigle') continue;
         const colore = TINTE[d.stato] ?? '#1f4e9c', nome = scritta(d.nome);
         const che = `${d.nome || (d.tipo === 'zona' ? 'Area' : d.tipo === 'linea' ? 'Linea' : 'Punto')} · ${d.stato}`;
         if (d.tipo === 'zona') {
@@ -67,19 +83,19 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       for (const p of punti) L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(scritta(p.squadra ? `${p.nome} · ${p.squadra}` : p.nome), { permanent: true, direction: 'top' }).addTo(s.strato);
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Area di ricerca secondo le procedure: 1 km di raggio attorno a UPN e PUA.
-      const visibili = spenti.includes('sigle') ? riferimenti.filter(x => x.sigla === 'RIT') : riferimenti;
+      const visibili = spenti.includes('sigle') ? mostrati.filter(x => x.sigla === 'RIT') : mostrati;
       for (const p of visibili.filter(x => x.sigla === 'UPN' || x.sigla === 'PUA')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
       // UPN e PUA hanno un segnaposto con la sigla, diverso dai punti dei soccorritori. L'HTML e' fisso.
       for (const p of visibili) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `riferimento ${p.sigla.toLowerCase()} ${p.codice === null || p.codice === undefined ? '' : `india${p.codice}`}`, html: p.sigla === 'UCL' ? FURGONE : `<b>${p.sigla}</b>`, ...(p.sigla === 'UCL' ? { iconSize: [52, 36] as [number, number], iconAnchor: [26, 34] as [number, number] } : { iconSize: [44, 30] as [number, number], iconAnchor: [22, 38] as [number, number] }) }), zIndexOffset: 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       // Gli estremi dei cerchi, perche' l'area di ricerca resti tutta nell'inquadratura.
-      const bordi = riferimenti.flatMap(p => { if (p.sigla === 'RIT' || p.sigla === 'UCL') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
+      const bordi = mostrati.flatMap(p => { if (p.sigla === 'RIT' || p.sigla === 'UCL') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
       const tutti = [...[...punti, ...segni, ...bordi].map(p => [p.lat, p.lon] as [number, number]), ...disegni.filter(d => d.tipo !== 'punto').flatMap(d => d.punti)];
       if (piccola) s.mappa.invalidateSize();
       if ((piccola || !s.inquadrata) && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
     });
     return () => { via = true; };
-  }, [punti, segni, percorsi, centro, conTracce, spenti, piccola, riferimenti, disegni]);
+  }, [punti, segni, percorsi, centro, conTracce, spenti, piccola, mostrati, disegni]);
   useEffect(() => () => { stato.current?.mappa.remove(); stato.current = null; }, []);
   if (piccola) return <div ref={dove} className="cartina-piccola" />;
   return (<>
@@ -87,6 +103,8 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
     {(disegni.length > 0 || riferimenti.length > 0) && <div className="strati" role="group" aria-label="Cosa mostrare sulla mappa">
       {GRUPPI.filter(([k]) => disegni.some(d => gruppo(d) === k) || (k === 'sigle' && riferimenti.length > 0)).map(([k, nome]) =>
         <button type="button" key={k} aria-pressed={!spenti.includes(k)} onClick={() => commuta(k)}>{nome}</button>)}
+      {doppi && <span className="fonte">UPN · PUA · UCL da: {(['global', 'gestionale'] as const).map(f => <button type="button" key={f} aria-pressed={fonte === f} onClick={() => scegli(f)}>{f === 'global' ? 'Global' : 'Gestionale'}</button>)}</span>}
       {disegni.some(d => d.tipo === 'zona') && <span className="legenda-zone"><i className="rossa" />da battere <i className="arancio" />in battuta <i className="verde" />battuta</span>}</div>}
+    {lontani.map(t => <p key={t} className="avviso">{t}. Controlla quale è giusto.</p>)}
     <div ref={dove} className={bassa ? 'cartina bassa' : 'cartina'} /></>);
 }

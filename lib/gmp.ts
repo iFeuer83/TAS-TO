@@ -56,7 +56,8 @@ export function leggiGmp(buffer: ArrayBuffer): Letto {
     // Il nome precede la descrizione della proiezione; in mancanza, quello accanto alla categoria.
     const scritto = [...intorno.matchAll(/\x00([^\x00]{1,60})\x00Projection /g)].pop()?.[1] ?? '';
     const grezzo = scritto && !CHIAVI.test(scritto) ? scritto : CHIAVI.test(ultimo) ? '' : ultimo;
-    const nome = sigla ? categoria : categoria === 'SALVATAGGI' || categoria === 'RITROVAMENTI' ? 'Ritrovamento' : new TextDecoder().decode(Uint8Array.from(grezzo, c => c.charCodeAt(0))).trim();
+    // PCA e UCL sono la stessa cosa.
+    const nome = sigla ? (categoria === 'PCA' ? 'UCL' : categoria) : categoria === 'SALVATAGGI' || categoria === 'RITROVAMENTI' ? 'Ritrovamento' : new TextDecoder().decode(Uint8Array.from(grezzo, c => c.charCodeAt(0))).trim();
     if (tipo !== 'punto') {
       const misure = [...testo.slice(Math.max(0, qui - 160), qui).matchAll(/\x00([\d.]+) (k?m)(?=\x00)/g)].pop();
       const attesa = misure ? Number(misure[1]) * (misure[2] === 'km' ? 1000 : 1) : 0;

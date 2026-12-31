@@ -44,7 +44,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       <p className="nota">Meteo: previsioni automatiche <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0). Non sostituiscono le allerte ufficiali di <a href="https://www.arpa.piemonte.it/temi/meteo" target="_blank" rel="noreferrer">Arpa Piemonte</a>.</p>
       {!chiusa && <button className="primario">Salva</button>}
     </Modulo></div>
-    <div id="punti"><Modulo key={`p${chiusa}`} azione={salvaRiferimenti} className={`scheda ${chiusa ? 'ferma' : ''}`}>
+    <div id="punti"><Modulo key={`p${chiusa}${r.upn}${r.pua}${r.ucl}`} azione={salvaRiferimenti} className={`scheda ${chiusa ? 'ferma' : ''}`}>
       <h2>Punti sulla mappa: UPN, PUA e UCL</h2><input type="hidden" name="id" value={r.id} />
       <p className="nota">Della persona cercata serve almeno uno tra UPN e PUA, meglio entrambi.</p>
       {!r.upn && !r.pua && <p className="avviso">UPN e PUA non ancora inseriti.</p>}
