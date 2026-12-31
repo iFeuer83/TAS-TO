@@ -2,8 +2,8 @@ export type Punto = { lat: number; lon: number };
 export const ESEMPI = 'per esempio 45.07030 7.68690, oppure 45° 04\' 13.080" N 7° 41\' 12.840" E, oppure 45° 04.21800\' N 7° 41.21400\' E';
 
 /** Da UTM WGS84 a gradi (formule di Snyder, precisione ben sotto il metro). */
-export function daUtm(fuso: number, est: number, nord: number): Punto {
-  const a = 6378137, e2 = 0.00669437999014, k = 0.9996, ep = e2 / (1 - e2), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+export function daUtm(fuso: number, est: number, nord: number, a = 6378137, e2 = 0.00669437999014): Punto {
+  const k = 0.9996, ep = e2 / (1 - e2), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
   const mu = nord / k / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256));
   const f = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
   const c = ep * Math.cos(f) ** 2, t = Math.tan(f) ** 2, s = 1 - e2 * Math.sin(f) ** 2, n = a / Math.sqrt(s), r = a * (1 - e2) / s ** 1.5, d = (est - 500000) / (n * k);
