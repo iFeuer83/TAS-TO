@@ -1,0 +1,32 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { richiediUtente } from '@/lib/auth';
+import { leggi, scrivi } from '@/lib/db';
+import { adesso } from '@/lib/tempo';
+import type { Disegno } from '@/lib/gmp';
+
+const aperta = async (id: number) => (await leggi("SELECT 1 FROM ricerche WHERE id = ? AND stato = 'aperta'", [id])).length > 0;
+const punto = (p: unknown) => Array.isArray(p) && p.length === 2 && p[0] > 35 && p[0] < 48 && p[1] > 6 && p[1] < 19;
+
+/** Disegni letti dal pacchetto di Global Mapper. Arrivano dal browser: si ricontrollano. */
+export async function inviaGlobal(id: number, file: string, salvato: string, disegni: Disegno[]): Promise<{ errore?: string; fine?: boolean }> {
+  const u = await richiediUtente();
+  if (!await aperta(id)) return { fine: true };
+  if (!Array.isArray(disegni) || disegni.length > 1000) return { errore: 'Troppi disegni nel file.' };
+  const buoni = disegni.flatMap(d => ['zona', 'linea', 'punto'].includes(d?.tipo) && Array.isArray(d.punti) && d.punti.length > 0 && d.punti.length <= 5000 && d.punti.every(punto)
+    ? [{ tipo: d.tipo, nome: String(d.nome).slice(0, 60), stato: String(d.stato).slice(0, 30), punti: d.punti }] : []);
+  if (!buoni.length) return { errore: 'Nessun disegno utilizzabile.' };
+  await scrivi([{ sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni) VALUES (?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni',
+    args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni)] }]);
+  revalidatePath('/', 'layout');
+  return {};
+}
+
+/** Il PC di Global e' ancora collegato. */
+export async function vivoGlobal(id: number): Promise<{ fine?: boolean; manca?: boolean }> {
+  await richiediUtente();
+  if (!await aperta(id)) return { fine: true };
+  if (!(await leggi('SELECT 1 FROM global_mappa WHERE ricerca_id = ?', [id])).length) return { manca: true };
+  await scrivi([{ sql: 'UPDATE global_mappa SET visto_il = ? WHERE ricerca_id = ?', args: [adesso(), id] }]);
+  return {};
+}

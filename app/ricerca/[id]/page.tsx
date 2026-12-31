@@ -6,6 +6,8 @@ import CampoCoordinate from '@/componenti/Coordinate';
 import Esiti from '@/componenti/Esiti';
 import Mappa from '@/componenti/Mappa';
 import { RIFERIMENTI, riferimenti } from '@/lib/riferimenti';
+import Global from '@/componenti/Global';
+import { daGlobal } from '@/lib/global';
 import Modulo from '@/componenti/Modulo';
 import OperatoriTas from '@/componenti/OperatoriTas';
 import TelefonoPca from '@/componenti/TelefonoPca';
@@ -22,7 +24,7 @@ export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const chiusa = r.stato === 'chiusa';
-  const [attesa, qui, attive, c, operatori, telefoni] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca()]);
+  const [attesa, qui, attive, c, operatori, telefoni, global] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca(), daGlobal(r.id)]);
   const punti = riferimenti(r);
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
@@ -49,7 +51,11 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate compatto key={k} nome={k} titolo={sigla === 'UCL' ? nome : `${sigla} · ${nome}`} valore={r[k]} />)}</div>
       {!chiusa && <button className="primario">Salva punti</button>}
     </Modulo>
-    {punti.length > 0 && <Mappa key={punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} centro={null} />}</div>
+    </div>
+    <section className="scheda"><h2>Mappa e zone di Global Mapper</h2>
+      <Global ricerca={r.id} aperta={!chiusa} dati={global} />
+      {(punti.length > 0 || global) && <Mappa key={`${punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()}${global ? 'g' : ''}`} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} disegni={global?.disegni} centro={null} />}
+    </section>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}`} />
     <Modulo key={`t${t.id}${chiusa}`} azione={salvaTurno} className={`scheda ${chiusa ? 'ferma' : ''}`}>
       <h2>Turno {turni.indexOf(t) + 1}</h2>

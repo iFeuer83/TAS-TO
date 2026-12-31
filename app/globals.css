@@ -189,3 +189,7 @@ input::placeholder, textarea::placeholder { text-transform:none; }
 .due-punti { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); }
 .coordinate.compatto > .etichetta-campo { grid-column:1/-1; min-height:2.6em; } .coordinate.compatto > select.formati { grid-column:1/-1; width:100%; }
 .nuovo-reperto { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; padding:10px; background:#ffd54a; color:#1c2126; font-weight:700; border-bottom:2px solid #8a6100; } .nuovo-reperto a { color:#1c2126; } .nuovo-reperto form { margin:0; }
+.global { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+.global-barra { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; margin:0; padding:6px 12px; background:#e5eefb; color:#1c2126; font-size:.9rem; }
+.leaflet-tooltip.nome-zona { background:transparent; padding:0; border:0; box-shadow:none; font-weight:700; font-size:.75rem; color:#1c2126; text-shadow:0 0 3px #fff, 0 0 3px #fff; } .leaflet-tooltip.nome-zona::before { display:none; } .senza-nomi .leaflet-tooltip.nome-zona { display:none; }
+.legenda-zone { font-size:.8rem; color:var(--muto); } .legenda-zone i { display:inline-block; width:10px; height:10px; margin:0 4px 0 8px; border-radius:2px; } .legenda-zone .rossa { background:#c62828; } .legenda-zone .arancio { background:#ef8f00; } .legenda-zone .verde { background:#2e7d32; }

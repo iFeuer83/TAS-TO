@@ -7,6 +7,7 @@ import SceltaTurno from '@/componenti/SceltaTurno';
 import { Stato, Tappa } from '@/componenti/Squadre';
 import Stampa from '@/componenti/Stampa';
 import Testata from '@/componenti/Testata';
+import { daGlobal } from '@/lib/global';
 import { squadre } from '@/lib/dati';
 import { riferimenti } from '@/lib/riferimenti';
 import { luogo } from '@/lib/luogo';
@@ -18,7 +19,8 @@ export const dynamic = 'force-dynamic';
 export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
   const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const tutte = await squadre(t, turni), ora = adesso();
-  const conMappa = await localizzazione() && (r.stato === 'aperta' || riferimenti(r).length > 0);
+  const global = await daGlobal(r.id);
+  const conMappa = await localizzazione() && (r.stato === 'aperta' || riferimenti(r).length > 0 || !!global);
   const collegati = conMappa ? (await posizioni(r.id)).collegati : [];
   // Un punto per squadra non rientrata: la posizione piu' recente tra i suoi componenti.
   const punti = tutte.filter(s => !s.rientro).flatMap(s => {
@@ -30,7 +32,7 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
     <div className="testa-riepilogo">
       <div className="intestazione"><Intestazione titolo="Riepilogo squadre" r={r} t={t} /></div>
       {conMappa && <Link href={`/ricerca/${r.id}/mappa`} className="anteprima solo-schermo" aria-label="Apri la pagina Posizioni">
-        <Mappa piccola punti={punti} segni={[]} riferimenti={riferimenti(r)} percorsi={[]} centro={p ? [p.lat, p.lon] : null} />
+        <Mappa piccola disegni={global?.disegni} punti={punti} segni={[]} riferimenti={riferimenti(r)} percorsi={[]} centro={p ? [p.lat, p.lon] : null} />
         <span>{punti.length ? `${punti.length === 1 ? '1 squadra' : `${punti.length} squadre`} sulla mappa` : 'Nessuna squadra con posizione'} · apri ›</span></Link>}
     </div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/riepilogo`} />

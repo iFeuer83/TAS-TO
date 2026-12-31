@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LayerGroup, Map as Cartina } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Riferimento } from '@/lib/riferimenti';
+import type { Disegno } from '@/lib/gmp';
 
 export type Punto = { id: string; nome: string; squadra: string; lat: number; lon: number; vecchia: boolean };
 export type Segno = { id: number; tipo: string; titolo: string; lat: number; lon: number };
@@ -12,14 +13,17 @@ const COLORI = ['#1f6fd1', '#1f8a4c', '#8e44ad', '#d2691e', '#0f8b8d', '#b5367a'
 const SEGNI: Record<string, string> = { SOS: '#ff0000', Reperto: '#ffb300', 'Punto di interesse': '#00a3e0' };
 
 const NESSUNO: Riferimento[] = [];
+const VUOTO: Disegno[] = [];
+const TINTE: Record<string, string> = { 'da battere': '#c62828', 'in battuta': '#ef8f00', battuta: '#2e7d32' };
 const RAGGIO = 1000;
 // Furgone rosso dell'Unita' di Comando Locale, con la sigla sulla fiancata e il lampeggiante blu.
 const FURGONE = '<svg viewBox="0 0 52 36" width="52" height="36"><path d="M2 9q0-3 3-3h31q2 0 3.5 2l7 9 3 2q1.500 1 1.500 3v7H2z" fill="#c01825" stroke="#fff" stroke-width="2"/><path d="M37 10l6 8h-8v-8z" fill="#cfe6ff"/><rect x="20" y="1" width="9" height="5" rx="2" fill="#1479ff" stroke="#fff"/><text x="17" y="22" font-size="12" font-weight="bold" font-family="Arial" fill="#fff" text-anchor="middle">UCL</text><g fill="#1c2126" stroke="#fff" stroke-width="2"><circle cx="13" cy="29" r="5"/><circle cx="40" cy="29" r="5"/></g></svg>';
 
-export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, riferimenti = NESSUNO }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean; bassa?: boolean; riferimenti?: Riferimento[] }) {
+export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, riferimenti = NESSUNO, disegni = VUOTO }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean; bassa?: boolean; riferimenti?: Riferimento[]; disegni?: Disegno[] }) {
   const dove = useRef<HTMLDivElement>(null);
   const stato = useRef<{ mappa: Cartina; strato: LayerGroup; inquadrata: boolean } | null>(null);
   const [conTracce, setTracce] = useState(true);
+  const [conZone, setZone] = useState(true);
   useEffect(() => {
     let via = false;
     import('leaflet').then(L => {
@@ -28,12 +32,26 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
         // L'anteprima non si trascina: un tocco porta alla pagina Posizioni.
         const mappa = L.map(dove.current, piccola ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false } : {}).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mappa);
+        // I nomi delle zone compaiono solo da vicino, altrimenti si accavallano.
+        const nomi = () => { mappa.getContainer().classList.toggle('senza-nomi', mappa.getZoom() < 14); };
+        mappa.on('zoomend', nomi); nomi();
         stato.current = { mappa, strato: L.layerGroup().addTo(mappa), inquadrata: false };
       }
       const s = stato.current;
       s.strato.clearLayers();
       // I testi arrivano da fuori: si inseriscono come testo, mai come HTML.
       const scritta = (t: string) => { const e = document.createElement('span'); e.textContent = t; return e; };
+      if (conZone) for (const d of disegni) {
+        const colore = TINTE[d.stato] ?? '#1f4e9c', nome = scritta(d.nome);
+        const che = `${d.nome || (d.tipo === 'zona' ? 'Area' : d.tipo === 'linea' ? 'Linea' : 'Punto')} · ${d.stato}`;
+        if (d.tipo === 'zona') {
+          // L'area di ricerca complessiva e' solo un contorno.
+          const area = d.stato === 'area ricerca';
+          const forma = L.polygon(d.punti, { color: colore, weight: 2, fillOpacity: area ? 0 : 0.18, dashArray: area ? '8 6' : undefined, interactive: !area }).addTo(s.strato);
+          if (!area && d.nome && !piccola) forma.bindTooltip(nome, { permanent: true, direction: 'center', className: 'nome-zona' });
+        } else if (d.tipo === 'linea') L.polyline(d.punti, { color: colore, weight: 4, dashArray: '10 6' }).bindTooltip(scritta(che), { sticky: true }).addTo(s.strato);
+        else L.circleMarker(d.punti[0], { radius: 6, color: '#1c2126', weight: 2, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(scritta(che)).addTo(s.strato);
+      }
       if (conTracce) percorsi.forEach((t, i) => t.tratti.forEach(tratto => L.polyline(tratto.map(([a, b]) => [a, b] as [number, number]), { color: COLORI[i % COLORI.length], weight: 3 }).bindTooltip(scritta(t.nome), { sticky: true }).addTo(s.strato)));
       for (const p of punti) L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillColor: p.vecchia ? '#8a9095' : '#c8202c', fillOpacity: 1 }).bindTooltip(scritta(p.squadra ? `${p.nome} · ${p.squadra}` : p.nome), { permanent: true, direction: 'top' }).addTo(s.strato);
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
@@ -44,15 +62,16 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       // Gli estremi dei cerchi, perche' l'area di ricerca resti tutta nell'inquadratura.
       const bordi = riferimenti.flatMap(p => { if (p.sigla === 'RIT' || p.sigla === 'UCL') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
-      const tutti = [...punti, ...segni, ...bordi].map(p => [p.lat, p.lon] as [number, number]);
+      const tutti = [...[...punti, ...segni, ...bordi].map(p => [p.lat, p.lon] as [number, number]), ...disegni.filter(d => d.tipo !== 'punto').flatMap(d => d.punti)];
       if (piccola) s.mappa.invalidateSize();
       if ((piccola || !s.inquadrata) && tutti.length) { s.mappa.fitBounds(tutti, { maxZoom: 15, padding: [40, 40] }); s.inquadrata = true; }
     });
     return () => { via = true; };
-  }, [punti, segni, percorsi, centro, conTracce, piccola, riferimenti]);
+  }, [punti, segni, percorsi, centro, conTracce, conZone, piccola, riferimenti, disegni]);
   useEffect(() => () => { stato.current?.mappa.remove(); stato.current = null; }, []);
   if (piccola) return <div ref={dove} className="cartina-piccola" />;
   return (<>
     {percorsi.length > 0 && <label className="mostra-tracce"><input type="checkbox" checked={conTracce} onChange={e => setTracce(e.target.checked)} /> Mostra i percorsi</label>}
+    {disegni.length > 0 && <label className="mostra-tracce"><input type="checkbox" checked={conZone} onChange={e => setZone(e.target.checked)} /> Mostra le zone di Global <span className="legenda-zone"><i className="rossa" />da battere <i className="arancio" />in battuta <i className="verde" />battuta</span></label>}
     <div ref={dove} className={bassa ? 'cartina bassa' : 'cartina'} /></>);
 }

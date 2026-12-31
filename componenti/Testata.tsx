@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { leggi } from '@/lib/db';
 import { luogo } from '@/lib/luogo';
 import Icona from './Icona';
+import { GlobalInTestata } from './Global';
 import { localizzazione } from '@/lib/posizioni';
 import Allarme, { type Sos } from './Allarme';
 import { daInviare } from '@/lib/telegram';
@@ -36,6 +37,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>
+    <GlobalInTestata />
     {richiamo && <p className="richiamo-telegram solo-schermo"><Link href={`/ricerca/${ricerca!.id}/telegram`}>📨 {richiamo}</Link></p>}
     {!!ricerca?.prova && <p className="prova"><strong>SIMULAZIONE</strong> dati inventati<span className="solo-schermo">{arrivi ? `, ${arrivi} soccorritori ancora in arrivo` : ', sono arrivati tutti'}</span></p>}
     {p && <AvvisiMeteo luogo={{ lat: p.lat, lon: p.lon }} fuori={fuori} />}</>);
