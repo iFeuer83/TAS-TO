@@ -9,15 +9,15 @@ const aperta = async (id: number) => (await leggi("SELECT 1 FROM ricerche WHERE 
 const punto = (p: unknown) => Array.isArray(p) && p.length === 2 && p[0] > 35 && p[0] < 48 && p[1] > 6 && p[1] < 19;
 
 /** Disegni letti dal pacchetto di Global Mapper. Arrivano dal browser: si ricontrollano. */
-export async function inviaGlobal(id: number, file: string, salvato: string, disegni: Disegno[]): Promise<{ errore?: string; fine?: boolean }> {
+export async function inviaGlobal(id: number, file: string, salvato: string, disegni: Disegno[], sistema: string): Promise<{ errore?: string; fine?: boolean }> {
   const u = await richiediUtente();
   if (!await aperta(id)) return { fine: true };
   if (!Array.isArray(disegni) || disegni.length > 1000) return { errore: 'Troppi disegni nel file.' };
   const buoni = disegni.flatMap(d => ['zona', 'linea', 'punto'].includes(d?.tipo) && Array.isArray(d.punti) && d.punti.length > 0 && d.punti.length <= 5000 && d.punti.every(punto)
     ? [{ tipo: d.tipo, nome: String(d.nome).slice(0, 60), stato: String(d.stato).slice(0, 30), punti: d.punti }] : []);
   if (!buoni.length) return { errore: 'Nessun disegno utilizzabile.' };
-  await scrivi([{ sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni) VALUES (?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni',
-    args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni)] }]);
+  await scrivi([{ sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni, sistema) VALUES (?,?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni, sistema = excluded.sistema',
+    args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni), String(sistema).slice(0, 80)] }]);
   revalidatePath('/', 'layout');
   return {};
 }
