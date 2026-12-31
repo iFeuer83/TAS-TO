@@ -47,7 +47,8 @@ async function controlla() {
     // Il piu' recente che contiene disegni (un pacchetto di sola cartografia non ne ha).
     for (const f of file) {
       if (f.size > 60e6) continue;
-      const { disegni, incerti } = leggiGmp(await f.arrayBuffer());
+      const { disegni, incerti, datum } = leggiGmp(await f.arrayBuffer());
+      if (datum) return cambia({ messaggio: `${f.name} usa il datum ${datum}: zone NON aggiornate, per non mostrarle spostate. Salva il pacchetto in WGS84.` });
       if (!disegni.length) continue;
       const r = await inviaGlobal(stato.ricerca, f.name, new Date(f.lastModified).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16), disegni);
       if (r.fine) return await scollega();

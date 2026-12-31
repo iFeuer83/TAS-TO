@@ -4,7 +4,7 @@ import { daUtm } from './coordinate';
  *  Il formato non e' documentato: ricavato dai file del TAS (Global Mapper 23). Per questo le
  *  lunghezze calcolate si confrontano con quelle scritte da Global nel file. */
 export type Disegno = { tipo: 'zona' | 'linea' | 'punto'; nome: string; stato: string; punti: [number, number][] };
-export type Letto = { disegni: Disegno[]; incerti: string[] };
+export type Letto = { disegni: Disegno[]; incerti: string[]; datum: string };
 
 const CHIAVI = /^(SUPERFICIE|PERIMETRO|LUNGHEZZA|NOTE|START_TIME|ELEVATION|DIREZIONE|NUMERO_BATTUTE|DATA_ORA|ENTE|CRITICITA'|Waypoint|Tracklog)$/;
 
@@ -15,7 +15,7 @@ export function leggiGmp(buffer: ArrayBuffer): Letto {
   const fuso = Number(/Zone\s+(3[1-4])\n/.exec(testo)?.[1] ?? 32);
   // Vertici: coppie di numeri a 32 bit, una di seguito all'altra. Secondo la proiezione del progetto
   // sono metri UTM (est, nord) oppure gradi (longitudine, latitudine).
-  let gradi = false;
+  let gradi = false, datum = 'WGS84', estraneo = '';
   const coppia = (o: number): [number, number] | null => {
     if (o + 8 > dati.byteLength) return null;
     const x = dati.getFloat32(o, true), y = dati.getFloat32(o + 4, true);
@@ -40,11 +40,14 @@ export function leggiGmp(buffer: ArrayBuffer): Letto {
     // La proiezione e' scritta nella descrizione che precede ogni disegno.
     const proiezione = [...intorno.matchAll(/Projection\s+([A-Z]+)/g)].pop()?.[1];
     if (proiezione) gradi = proiezione === 'GEOGRAPHIC';
+    datum = [...intorno.matchAll(/Datum +([^\n\x00]+)/g)].pop()?.[1].trim() ?? datum;
     // I tracciati registrati dai GPS non sono disegni.
     if (ultimo === 'START_TIME') continue;
     const tipo = categoria.startsWith('PUNTO') || categoria === 'SALVATAGGI' || categoria === 'RITROVAMENTI' ? 'punto' as const : categoria.startsWith('PERCORSO') ? 'linea' as const : 'zona' as const;
     let v = vertici(prima, tipo === 'punto' ? 1 : tipo === 'linea' ? 2 : 4);
     if (!v) continue;
+    // Con un altro datum le zone finirebbero spostate anche di centinaia di metri: non si mostrano.
+    if (!/^(WGS ?84|ETRS ?89)$/i.test(datum)) { estraneo = datum; continue; }
     if (tipo === 'punto') v = [v[0]];
     else if (tipo === 'zona' && String(v[0]) !== String(v[v.length - 1]) && String(v[1]) === String(v[v.length - 1])) v = v.slice(1);
     // Il nome precede la descrizione della proiezione; in mancanza, quello accanto alla categoria.
@@ -59,5 +62,5 @@ export function leggiGmp(buffer: ArrayBuffer): Letto {
     }
     disegni.push({ tipo, nome, stato: categoria.replace(/^(ZONA|PERCORSO|PUNTO)_/, '').replace(/_/g, ' ').toLowerCase(), punti: v.map(([x, y]) => { if (gradi) return [+y.toFixed(6), +x.toFixed(6)]; const p = daUtm(fuso, x, y); return [p.lat, p.lon]; }) });
   }
-  return { disegni, incerti };
+  return estraneo ? { disegni: [], incerti, datum: estraneo } : { disegni, incerti, datum: '' };
 }
