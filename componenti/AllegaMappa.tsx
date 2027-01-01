@@ -13,6 +13,9 @@ const SFONDI = {
   satellite: ['Satellite', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 18, 'Immagini © Esri, Maxar, Earthstar Geographics, GIS User Community']
 } as const;
 type Sfondo = keyof typeof SFONDI;
+// Ritocco dell'inquadratura automatica: livelli di zoom in piu' o in meno e spostamento in frazioni del mondo.
+type Vista = { dz: number; ox: number; oy: number };
+const TUTTO: Vista = { dz: 0, ox: 0, oy: 0 };
 const TINTE: Record<string, string> = { 'da battere': '#c62828', 'in battuta': '#ef8f00', battuta: '#2e7d32' };
 const L = 1280, A = 960, ROSSO = '#d10000';
 
@@ -33,7 +36,7 @@ function fissi(d: DatiFoto) {
   return [...daGlobal, ...d.riferimenti.filter(r => !daGlobal.some(g => g.sigla === r.sigla))];
 }
 
-async function disegna(d: DatiFoto, sfondo: Sfondo) {
+async function disegna(d: DatiFoto, sfondo: Sfondo, vista: Vista) {
   const [, url, massimo, fonte] = SFONDI[sfondo];
   const punti = fissi(d), forme = d.disegni.filter(x => x.tipo !== 'punto');
   // Con le zone disegnate, un punto a oltre 5 km resta fuori: altrimenti le zone diventano illeggibili.
@@ -45,8 +48,9 @@ async function disegna(d: DatiFoto, sfondo: Sfondo) {
   if (!inquadra.length) return null;
   const xs = inquadra.map(p => inX(p[1])), ys = inquadra.map(p => inY(p[0]));
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const z = Math.max(5, Math.min(16.5, Math.log2((L - 120) / 256 / (x1 - x0 || 1e-9)), Math.log2((A - 160) / 256 / (y1 - y0 || 1e-9))));
-  const mondo = 256 * 2 ** z, sx = (x0 + x1) / 2 * mondo - L / 2, sy = (y0 + y1) / 2 * mondo - A / 2;
+  const auto = Math.max(5, Math.min(16.5, Math.log2((L - 120) / 256 / (x1 - x0 || 1e-9)), Math.log2((A - 160) / 256 / (y1 - y0 || 1e-9))));
+  const z = Math.max(5, Math.min(18, auto + vista.dz));
+  const mondo = 256 * 2 ** z, sx = ((x0 + x1) / 2 + vista.ox) * mondo - L / 2, sy = ((y0 + y1) / 2 + vista.oy) * mondo - A / 2;
   const qui = (lat: number, lon: number) => [inX(lon) * mondo - sx, inY(lat) * mondo - sy] as const;
 
   const tela = document.createElement('canvas');
@@ -104,22 +108,32 @@ async function disegna(d: DatiFoto, sfondo: Sfondo) {
   c.font = '14px Arial, sans-serif'; c.fillStyle = '#555'; c.fillText(fonte, L - 16, A - 16);
   let qualita = 0.82, foto = tela.toDataURL('image/jpeg', qualita);
   while (foto.length > 900000 && qualita > 0.4) foto = tela.toDataURL('image/jpeg', qualita -= 0.1);
-  return { foto, mancanti, fuori };
+  return { foto, mancanti, fuori, mondo };
 }
 
 export default function AllegaMappa({ dati, pronta }: { dati: DatiFoto; pronta: (ok: boolean) => void }) {
   const [si, setSi] = useState(false);
   const [sfondo, setSfondo] = useState<Sfondo>('sentieri');
-  const [esito, setEsito] = useState<{ foto: string; mancanti: number; fuori: string[] } | null | undefined>();
+  const [esito, setEsito] = useState<{ foto: string; mancanti: number; fuori: string[]; mondo: number } | null | undefined>();
+  const [vista, setVista] = useState<Vista>(TUTTO);
+  const [presa, setPresa] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const chiave = JSON.stringify(dati);
+  const zoom = (passo: number) => setVista(v => ({ ...v, dz: Math.max(-4, Math.min(4, v.dz + passo)) }));
+  // Sposta di tanti pixel dell'immagine (1280 x 960).
+  const sposta = (x: number, y: number) => { if (esito) setVista(v => ({ ...v, ox: v.ox + x / esito.mondo, oy: v.oy + y / esito.mondo })); };
+  const molla = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (!presa) return;
+    const k = L / e.currentTarget.clientWidth, x = e.clientX - presa.x, y = e.clientY - presa.y;
+    setPresa(null);
+    if (Math.hypot(x, y) > 4) sposta(-x * k, -y * k);
+  };
   useEffect(() => {
     let via = false;
-    setEsito(undefined);
-    if (!si) { pronta(true); return; }
+    if (!si) { setEsito(undefined); pronta(true); return; }
     pronta(false);
-    disegna(JSON.parse(chiave), sfondo).catch(() => null).then(r => { if (!via) { setEsito(r); pronta(!!r); } });
+    disegna(JSON.parse(chiave), sfondo, vista).catch(() => null).then(r => { if (!via) { setEsito(r); pronta(!!r); } });
     return () => { via = true; };
-  }, [si, sfondo, chiave, pronta]);
+  }, [si, sfondo, vista, chiave, pronta]);
   return <div className="allega">
     <label className="spunta"><input type="checkbox" checked={si} onChange={e => setSi(e.target.checked)} /> Allega la mappa</label>
     {si && <>
@@ -128,7 +142,12 @@ export default function AllegaMappa({ dati, pronta }: { dati: DatiFoto; pronta: 
       {esito === null && <p className="avviso">Immagine non disponibile: mancano zone e punti, oppure lo sfondo ha rifiutato il collegamento. Togli la spunta per inviare solo il testo.</p>}
       {esito && <>{esito.mancanti > 0 && <p className="avviso">Lo sfondo non si è caricato del tutto: controlla l&apos;anteprima o cambia sfondo.</p>}
         {esito.fuori.length > 0 && <p className="avviso">Fuori dall&apos;immagine perché a oltre 5 km dalle zone: {esito.fuori.join(', ')}. Controlla le coordinate.</p>}
-        <img src={esito.foto} alt="Anteprima della mappa da inviare" /><input type="hidden" name="mappa" value={esito.foto} /></>}
+        <p className="scelta-sfondo"><button type="button" onClick={() => zoom(0.5)} aria-label="Ingrandisci">＋ Zoom</button><button type="button" onClick={() => zoom(-0.5)} aria-label="Rimpicciolisci">－ Zoom</button><button type="button" onClick={() => sposta(-240, 0)} aria-label="Sposta a ovest">←</button><button type="button" onClick={() => sposta(240, 0)} aria-label="Sposta a est">→</button><button type="button" onClick={() => sposta(0, -180)} aria-label="Sposta a nord">↑</button><button type="button" onClick={() => sposta(0, 180)} aria-label="Sposta a sud">↓</button><button type="button" onClick={() => setVista(TUTTO)}>Inquadra tutto</button></p>
+        <p className="nota">Puoi anche trascinare l&apos;immagine. Nel gruppo arriva esattamente quello che vedi.</p>
+        <img src={esito.foto} alt="Anteprima della mappa da inviare" draggable={false} style={{ touchAction: 'none', cursor: presa ? 'grabbing' : 'grab', translate: presa ? `${presa.dx}px ${presa.dy}px` : undefined }}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setPresa({ x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); }}
+          onPointerMove={e => { if (presa) setPresa({ ...presa, dx: e.clientX - presa.x, dy: e.clientY - presa.y }); }}
+          onPointerUp={molla} onPointerCancel={() => setPresa(null)} /><input type="hidden" name="mappa" value={esito.foto} /></>}
     </>}
   </div>;
 }
