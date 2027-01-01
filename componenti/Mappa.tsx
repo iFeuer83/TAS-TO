@@ -19,6 +19,12 @@ const GRUPPI = [['zone', 'Zone'], ['area', 'Area di ricerca'], ['linee', 'Linee'
 const gruppo = (d: Disegno) => d.tipo === 'linea' ? 'linee' : d.tipo === 'zona' ? (d.stato === 'area ricerca' ? 'area' : 'zone') : SIGLE.includes(d.nome) ? 'sigle' : 'punti';
 const TINTE: Record<string, string> = { 'da battere': '#c62828', 'in battuta': '#ef8f00', battuta: '#2e7d32' };
 const RAGGIO = 1000;
+// Sfondi tra cui scegliere. Oltre il livello massimo di ciascuno le immagini si ingrandiscono.
+const SFONDI = [
+  ['Stradale', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', 19, '© OpenStreetMap'],
+  ['Satellite', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 18, 'Immagini © Esri, Maxar, Earthstar Geographics, GIS User Community'],
+  ['Sentieri e rilievo', 'https://tile.opentopomap.org/{z}/{x}/{y}.png', 17, '© OpenStreetMap, SRTM · © OpenTopoMap (CC-BY-SA)']
+] as const;
 // Furgone rosso dell'Unita' di Comando Locale, con la sigla sulla fiancata e il lampeggiante blu.
 const FURGONE = '<svg viewBox="0 0 52 36" width="52" height="36"><path d="M2 9q0-3 3-3h31q2 0 3.5 2l7 9 3 2q1.500 1 1.500 3v7H2z" fill="#c01825" stroke="#fff" stroke-width="2"/><path d="M37 10l6 8h-8v-8z" fill="#cfe6ff"/><rect x="20" y="1" width="9" height="5" rx="2" fill="#1479ff" stroke="#fff"/><text x="17" y="22" font-size="12" font-weight="bold" font-family="Arial" fill="#fff" text-anchor="middle">UCL</text><g fill="#1c2126" stroke="#fff" stroke-width="2"><circle cx="13" cy="29" r="5"/><circle cx="40" cy="29" r="5"/></g></svg>';
 
@@ -56,7 +62,13 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       if (!stato.current) {
         // L'anteprima non si trascina: un tocco porta alla pagina Posizioni.
         const mappa = L.map(dove.current, piccola ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false } : {}).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 22, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mappa);
+        const sfondi = Object.fromEntries(SFONDI.map(([nome, url, max, fonte]) => [nome, L.tileLayer(url, { maxNativeZoom: max, maxZoom: 22, attribution: fonte, referrerPolicy: 'strict-origin-when-cross-origin' })]));
+        // Lo sfondo scelto si ricorda nel browser.
+        let ultimo: string | null = null;
+        try { ultimo = localStorage.getItem('mappa-sfondo'); } catch { /* si parte dallo stradale */ }
+        (sfondi[ultimo ?? ''] ?? sfondi.Stradale).addTo(mappa);
+        if (!piccola) L.control.layers(sfondi, undefined, { collapsed: false }).addTo(mappa);
+        mappa.on('baselayerchange', e => { try { localStorage.setItem('mappa-sfondo', (e as unknown as { name: string }).name); } catch { /* non si ricorda */ } });
         // I nomi delle zone compaiono solo da vicino, altrimenti si accavallano.
         const nomi = () => { mappa.getContainer().classList.toggle('senza-nomi', mappa.getZoom() < 14); };
         mappa.on('zoomend', nomi); nomi();

@@ -33,7 +33,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
           <form action={esci}><button className="testo">Esci</button></form></span>
       </div>
       {ricerca && <nav>
-        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['cronologico', '/cronologico', 'registro', 'Cronologico'], ['stampe', '/stampe', 'stampante', 'Stampe'], ['mappa', '/mappa', 'mappa', 'Posizioni'], ['telegram', '/telegram', 'aereo', 'Telegram']] as const).filter(([k]) => k !== 'mappa' || conMappa).map(([k, via, disegno, nome]) =>
+        {([['gestione', '', 'mappa', 'Gestione ricerca'], ['elenco', '/elenco', 'gruppo', 'Elenco soccorritori'], ['squadre', '/squadre', 'soccorritore', 'Composizione squadre'], ['riepilogo', '/riepilogo', 'scarpone', 'Riepilogo squadre'], ['turno', '/turno', 'casco', 'Riepilogo turno'], ['cronologico', '/cronologico', 'registro', 'Cronologico'], ['mappa', '/mappa', 'mappa', 'Posizioni'], ['telegram', '/telegram', 'aereo', 'Telegram'], ['stampe', '/stampe', 'stampante', 'Stampe']] as const).filter(([k]) => k !== 'mappa' || conMappa).map(([k, via, disegno, nome]) =>
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>

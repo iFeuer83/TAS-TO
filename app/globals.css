@@ -203,3 +203,6 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 .foglio-mappa { overflow-x:auto; } .cartina.foglio { width:1040px; height:500px; } .foglio-mappa > :not(.cartina) { max-width:1040px; } .piede-mappa { font-size:.8rem; margin:4px 0; }
 .modulo + .modulo { margin-top:24px; }
 @media print { .modulo + .modulo { break-before:page; margin-top:0; } .foglio-mappa { overflow:visible; } .foglio-mappa .strati button, .foglio-mappa .fonte, .foglio-mappa .mostra-tracce, .foglio-mappa .avviso, .foglio-mappa .leaflet-control-zoom { display:none !important; } .cartina.foglio, .cartina.foglio *, .legenda-zone i { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+.cartina .leaflet-control-layers { font-size:.85rem; color:#1c2126; }
+.cartina.foglio { height:470px; }
+@media print { html, body { min-height:0 !important; height:auto !important; } .foglio-mappa .leaflet-control-layers { display:none !important; } main:has(.foglio-mappa) { padding:0; margin:0; } main:has(.foglio-mappa) .intestazione, .piede-mappa { break-inside:avoid; break-after:avoid; } .foglio-mappa { break-inside:avoid; } body:has(.foglio-mappa) > :not(main):not(header) { margin-block:0; } }
