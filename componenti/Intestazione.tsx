@@ -4,6 +4,8 @@ import { REPARTO } from '@/lib/esito';
 import { dataOra } from '@/lib/tempo';
 export default function Intestazione({ titolo, r, t, children }: { titolo: string; r: Ricerca; t: Turno; children?: ReactNode }) {
   return <>
+    {/* Logo del Nucleo TAS: solo sul foglio stampato. */}
+    <img className="logo-stampa" src="/logo.png" alt="Logo Nucleo TAS" width={72} height={72} />
     <p className="ministero">Dipartimento dei Vigili del Fuoco del Soccorso Pubblico e della Difesa Civile<br /><strong>{REPARTO}</strong></p>
     <h1>{titolo}</h1>
     <dl><div><dt>Località</dt><dd>{r.localita ? `${r.localita}, ` : ''}{r.comune}</dd></div>
