@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { richiediUtente } from '@/lib/auth';
 import { ricerca } from '@/lib/dati';
 import { leggi, scrivi } from '@/lib/db';
-import { bot, gruppoScelto } from '@/lib/telegram';
+import { bot, foto as fotoTelegram, gruppoScelto } from '@/lib/telegram';
 import { adesso, riapribile } from '@/lib/tempo';
 
 export async function inviaTelegram(f: FormData): Promise<{ errore?: string } | void> {
@@ -19,13 +19,17 @@ export async function inviaTelegram(f: FormData): Promise<{ errore?: string } | 
   // L'avviso si aggiunge qui, cosi' non si puo' togliere correggendo il testo.
   const messaggio = `${r.prova ? '⚠️ PROVA - SIMULAZIONE, dati inventati ⚠️\n\n' : ''}${testo}\n\nInviato da: ${operatore} (TAS 2)`;
   if (messaggio.length > 4000) return { errore: 'Messaggio troppo lungo per Telegram: accorcialo.' };
+  let esitoMappa: 'inviata' | 'non arrivata' | null = null;
   if (!aMano) {
     const g = await gruppoScelto();
     if (!g) return { errore: 'Il gruppo Telegram non è ancora collegato: un admin lo sceglie in Impostazioni.' };
     const x = await bot('sendMessage', { chat_id: g.id, text: messaggio, link_preview_options: { is_disabled: true } });
     if (!x.ok) return { errore: x.errore };
+    // La mappa segue il testo. Se non parte, il messaggio resta inviato e lo si segnala nell'elenco.
+    const mappa = String(f.get('mappa') ?? '');
+    if (mappa) esitoMappa = await fotoTelegram(g.id, mappa, r.prova ? '⚠️ PROVA - Mappa della simulazione' : 'Mappa della ricerca') ? 'inviata' : 'non arrivata';
   }
-  await scrivi([{ sql: 'INSERT INTO telegram_invii (ricerca_id, quando, utente, operatore, testo, consegna) VALUES (?,?,?,?,?,?)', args: [rid, adesso(), u.nome, operatore, messaggio, aMano ? 'a mano' : 'inviato'] }]);
+  await scrivi([{ sql: 'INSERT INTO telegram_invii (ricerca_id, quando, utente, operatore, testo, consegna, mappa) VALUES (?,?,?,?,?,?,?)', args: [rid, adesso(), u.nome, operatore, messaggio, aMano ? 'a mano' : 'inviato', esitoMappa] }]);
   revalidatePath('/', 'layout');
 }
 

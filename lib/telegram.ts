@@ -16,8 +16,8 @@ export function mappa(coordinate?: string | null) {
   return p ? `https://www.google.com/maps/search/?api=1&query=${p.lat.toFixed(6)},${p.lon.toFixed(6)}` : '';
 }
 
-export type Invio = { id: number; quando: string; operatore: string; testo: string; consegna: string };
-export const invii = (id: number) => leggi<Invio>('SELECT id, quando, operatore, testo, consegna FROM telegram_invii WHERE ricerca_id = ? ORDER BY id DESC', [id]);
+export type Invio = { id: number; quando: string; operatore: string; testo: string; consegna: string; mappa: string | null };
+export const invii = (id: number) => leggi<Invio>('SELECT id, quando, operatore, testo, consegna, mappa FROM telegram_invii WHERE ricerca_id = ? ORDER BY id DESC', [id]);
 
 /** Perche' e' il momento di aggiornare il gruppo; null se non serve. */
 export async function daInviare(r: Ricerca): Promise<string | null> {
@@ -95,4 +95,19 @@ export const gruppo = async () => (await leggi<{ valore: string }>("SELECT valor
 export async function gruppoScelto() {
   const g = await gruppo();
   return g ? JSON.parse(g.valore) as { id: number; nome: string } : null;
+}
+
+/** Invia al gruppo un'immagine JPEG arrivata dal browser come testo "data:"; false se non parte. */
+export async function foto(chat: number, dati: string, didascalia: string) {
+  const token = process.env.TELEGRAM_TOKEN?.trim(), inizio = 'data:image/jpeg;base64,';
+  if (!token || !dati.startsWith(inizio) || dati.length > 950000) return false;
+  const corpo = new FormData();
+  corpo.set('chat_id', String(chat)); corpo.set('caption', didascalia);
+  corpo.set('photo', new Blob([Buffer.from(dati.slice(inizio.length), 'base64')], { type: 'image/jpeg' }), 'mappa.jpg');
+  try {
+    const x = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: corpo, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    return (await x.json() as { ok: boolean }).ok;
+  } catch {
+    return false;
+  }
 }

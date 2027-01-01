@@ -38,7 +38,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_cronologico_origine ON cronologico (ricerc
 CREATE TABLE IF NOT EXISTS telefoni_pca (id INTEGER PRIMARY KEY, nome TEXT NOT NULL UNIQUE, numero TEXT NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_missione_numero ON missioni (ricerca_id, numero);
 CREATE TABLE IF NOT EXISTS impostazioni (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS telegram_invii (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, utente TEXT NOT NULL, operatore TEXT NOT NULL, testo TEXT NOT NULL, consegna TEXT NOT NULL CHECK (consegna IN ('inviato','a mano')));
+CREATE TABLE IF NOT EXISTS telegram_invii (id INTEGER PRIMARY KEY, ricerca_id INTEGER NOT NULL REFERENCES ricerche(id), quando TEXT NOT NULL, utente TEXT NOT NULL, operatore TEXT NOT NULL, testo TEXT NOT NULL, consegna TEXT NOT NULL CHECK (consegna IN ('inviato','a mano')), mappa TEXT);
 ALTER TABLE cronologico ADD COLUMN importante INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS localizzazioni (chat_id INTEGER PRIMARY KEY, telefono TEXT NOT NULL, abbinato TEXT, lat REAL, lon REAL, precisione REAL, aggiornata TEXT, in_diretta INTEGER NOT NULL DEFAULT 0, avvisato INTEGER NOT NULL DEFAULT 0);
 ALTER TABLE localizzazioni ADD COLUMN stato TEXT;

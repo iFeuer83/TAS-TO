@@ -209,3 +209,5 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 .logo-stampa { display:none; }
 @media print { .intestazione { position:relative; } .logo-stampa { display:block; position:absolute; top:0; right:0; width:72px; height:72px; print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
 .cercata svg { display:block; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); }
+.allega img { display:block; width:100%; max-width:720px; height:auto; border:1px solid var(--linea); border-radius:6px; margin-top:8px; } .scelta-sfondo { display:flex; flex-wrap:wrap; gap:6px; } .scelta-sfondo button[aria-pressed="true"] { background:#1f4e9c; border-color:#1f4e9c; color:#fff; font-weight:700; } .spunta { display:flex; gap:8px; align-items:center; }
+.spunta input { width:auto; }
