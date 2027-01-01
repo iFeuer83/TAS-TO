@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { richiediUtente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
-import { salvabile } from '@/lib/coordinate';
+import { leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { adesso } from '@/lib/tempo';
 import type { Disegno } from '@/lib/gmp';
 
@@ -25,10 +25,15 @@ export async function inviaGlobal(id: number, file: string, salvato: string, dis
     const d = elenco.find(x => x.tipo === 'punto' && (x.nome === 'PCA' ? 'UCL' : x.nome) === sigla);
     return d ? salvabile(`${d.punti[0][0].toFixed(7)}, ${d.punti[0][1].toFixed(7)}`) : null;
   };
+  // Salvando il modulo le cifre vengono arrotondate: conta la distanza, non il testo.
+  const stesso = (a: string | null, b: string | null) => {
+    const p = leggiCoordinate(a), q = leggiCoordinate(b);
+    return !!p && !!q && Math.hypot((p.lat - q.lat) * 111132, (p.lon - q.lon) * 78000) < 2;
+  };
   const compila = (['upn', 'pua', 'ucl'] as const).flatMap(k => {
     const nuovo = dove(buoni, k.toUpperCase()), vecchio = prima ? dove(JSON.parse(prima.disegni), k.toUpperCase()) : null;
     // Il nome della colonna viene dall'elenco fisso qui sopra.
-    return nuovo && nuovo !== ora[k] && (!ora[k] || ora[k] === vecchio) ? [{ sql: `UPDATE ricerche SET ${k} = ? WHERE id = ?`, args: [nuovo, id] }] : [];
+    return nuovo && nuovo !== ora[k] && (!ora[k] || stesso(ora[k], vecchio)) ? [{ sql: `UPDATE ricerche SET ${k} = ? WHERE id = ?`, args: [nuovo, id] }] : [];
   });
   await scrivi([...compila, { sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni, sistema) VALUES (?,?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni, sistema = excluded.sistema',
     args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni), String(sistema).slice(0, 80)] }]);

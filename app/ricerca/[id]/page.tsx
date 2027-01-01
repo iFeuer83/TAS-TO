@@ -6,6 +6,7 @@ import CampoCoordinate from '@/componenti/Coordinate';
 import Esiti from '@/componenti/Esiti';
 import Mappa from '@/componenti/Mappa';
 import { RIFERIMENTI, riferimenti } from '@/lib/riferimenti';
+import { leggiCoordinate } from '@/lib/coordinate';
 import Global from '@/componenti/Global';
 import { daGlobal } from '@/lib/global';
 import Modulo from '@/componenti/Modulo';
@@ -26,6 +27,14 @@ export default async function Gestione({ params, searchParams }: { params: Promi
   const chiusa = r.stato === 'chiusa';
   const [attesa, qui, attive, c, operatori, telefoni, global] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca(), daGlobal(r.id)]);
   const punti = riferimenti(r);
+  // Da dove viene ciascun punto: si confronta il campo con quello letto da Global Mapper.
+  const origine = (k: 'upn' | 'pua' | 'ucl') => {
+    const qui = leggiCoordinate(r[k]), la = global?.disegni.find(d => d.tipo === 'punto' && (d.nome === 'PCA' ? 'UCL' : d.nome) === k.toUpperCase())?.punti[0];
+    if (!qui) return { tipo: 'manca', testo: 'Punto mancante: da inserire' };
+    if (!la) return { tipo: 'mano', testo: 'Inserito a mano' };
+    return Math.hypot((la[0] - qui.lat) * 111132, (la[1] - qui.lon) * 111320 * Math.cos(qui.lat * Math.PI / 180)) < 2
+      ? { tipo: 'global', testo: 'Estratto da Global Mapper' } : { tipo: 'diverso', testo: 'Inserito a mano: diverso da Global Mapper' };
+  };
   const inBattuta = attive.filter(eFuori).length;
   const vicine = attesa.filter(p => p.arrivo && turni.some(x => oreTra(x.inizio, p.arrivo!) > -12 && oreTra(x.fine ?? x.inizio, p.arrivo!) < 12)).map(p => p.id);
   const campo = (nome: keyof typeof t, etichetta: string) => <label>{etichetta} <input name={nome} defaultValue={t[nome] ?? ''} /></label>;
@@ -48,11 +57,12 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       <h2>Punti sulla mappa: UPN, PUA e UCL</h2><input type="hidden" name="id" value={r.id} />
       <p className="nota">Della persona cercata serve almeno uno tra UPN e PUA, meglio entrambi.</p>
       {!r.upn && !r.pua && <p className="avviso">UPN e PUA non ancora inseriti.</p>}
-      <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => <CampoCoordinate compatto key={k} nome={k} titolo={sigla === 'UCL' ? nome : `${sigla} · ${nome}`} valore={r[k]} />)}</div>
+      <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => { const o = origine(k); return <div key={k}><CampoCoordinate compatto nome={k} titolo={sigla === 'UCL' ? nome : `${sigla} · ${nome}`} valore={r[k]} /><p className={`origine ${o.tipo}`}>{o.testo}</p></div>; })}</div>
       {!chiusa && <button className="primario">Salva punti</button>}
     </Modulo>
     </div>
     <section className="scheda"><h2>Mappa e zone di Global Mapper</h2>
+      {!chiusa && <p className="info-cartografo solo-schermo">ℹ️ Sezione da utilizzare e completare dal <strong>PC del cartografo</strong>, quello con Global Mapper.</p>}
       <Global ricerca={r.id} aperta={!chiusa} dati={global} />
       {(punti.length > 0 || global) && <Mappa key={`${punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()}${global ? 'g' : ''}`} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} disegni={global?.disegni} centro={null} />}
     </section>
