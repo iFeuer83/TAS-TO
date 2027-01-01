@@ -61,7 +61,7 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       if (via || !dove.current) return;
       if (!stato.current) {
         // L'anteprima non si trascina: un tocco porta alla pagina Posizioni.
-        const mappa = L.map(dove.current, piccola ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false } : {}).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
+        const mappa = L.map(dove.current, piccola ? { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false } : { zoomSnap: 0.25, zoomDelta: 0.25, wheelPxPerZoomLevel: 240 }).setView(centro ?? [45.07, 7.69], centro ? 13 : 9);
         const sfondi = Object.fromEntries(SFONDI.map(([nome, url, max, fonte]) => [nome, L.tileLayer(url, { maxNativeZoom: max, maxZoom: 22, attribution: fonte, referrerPolicy: 'strict-origin-when-cross-origin' })]));
         // Lo sfondo scelto si ricorda nel browser.
         let ultimo: string | null = null;
