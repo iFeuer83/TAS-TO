@@ -208,3 +208,4 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 @media print { html, body { min-height:0 !important; height:auto !important; } .foglio-mappa .leaflet-control-layers { display:none !important; } main:has(.foglio-mappa) { padding:0; margin:0; } main:has(.foglio-mappa) .intestazione, .piede-mappa { break-inside:avoid; break-after:avoid; } .foglio-mappa { break-inside:avoid; } body:has(.foglio-mappa) > :not(main):not(header) { margin-block:0; } }
 .logo-stampa { display:none; }
 @media print { .intestazione { position:relative; } .logo-stampa { display:block; position:absolute; top:0; right:0; width:72px; height:72px; print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+.cercata svg { display:block; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); }

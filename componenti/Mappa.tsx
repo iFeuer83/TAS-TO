@@ -13,6 +13,8 @@ const COLORI = ['#1f6fd1', '#1f8a4c', '#8e44ad', '#d2691e', '#0f8b8d', '#b5367a'
 const SEGNI: Record<string, string> = { SOS: '#ff0000', Reperto: '#ffb300', 'Punto di interesse': '#00a3e0' };
 
 const NESSUNO: Riferimento[] = [];
+// UPN e PUA: segnaposto con l'omino e il punto interrogativo, la sigla sotto. La punta e' il luogo esatto.
+const omino = (sigla: string) => `<svg viewBox="0 0 80 94" width="52" height="61"><path d="M40 76C30 60 12 47 12 31a28 28 0 0 1 56 0c0 16-18 29-28 45z" fill="#d10000" stroke="#fff" stroke-width="3"/><circle cx="40" cy="31" r="21" fill="#fff"/><g transform="translate(24 14) scale(.9)" stroke="#1c2126" stroke-linecap="round"><circle cx="12" cy="6" r="5" fill="#1c2126" stroke="none"/><path d="M12 13v13M12 16L4 23M12 16l8 7M12 25L6 37M12 25l6 12" fill="none" stroke-width="4.5"/></g><text x="52" y="32" font-family="Arial" font-weight="900" font-size="24" fill="#d10000" text-anchor="middle">?</text><rect x="18" y="76" width="44" height="17" rx="4" fill="#d10000" stroke="#fff" stroke-width="2"/><text x="40" y="89" font-family="Arial" font-weight="bold" font-size="13" fill="#fff" text-anchor="middle">${sigla}</text></svg>`;
 const VUOTO: Disegno[] = [];
 const SIGLE = ['UPN', 'PUA', 'UCL', 'PCA'];
 const GRUPPI = [['zone', 'Zone'], ['area', 'Area di ricerca'], ['linee', 'Linee'], ['punti', 'Punti'], ['sigle', 'UPN · PUA · UCL']] as const;
@@ -96,9 +98,15 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       for (const p of segni) L.circleMarker([p.lat, p.lon], { radius: p.tipo === 'SOS' ? 14 : 8, color: '#1c2126', weight: 3, fillColor: SEGNI[p.tipo], fillOpacity: 1 }).bindTooltip(scritta(p.titolo), { permanent: p.tipo === 'SOS', direction: 'bottom' }).addTo(s.strato);
       // Area di ricerca secondo le procedure: 1 km di raggio attorno a UPN e PUA.
       const visibili = spenti.includes('sigle') ? mostrati.filter(x => x.sigla === 'RIT') : mostrati;
-      for (const p of visibili.filter(x => x.sigla === 'UPN' || x.sigla === 'PUA')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
+      if (!spenti.includes('area')) for (const p of visibili.filter(x => x.sigla === 'UPN' || x.sigla === 'PUA')) L.circle([p.lat, p.lon], { radius: RAGGIO, color: '#d10000', weight: 2, fillColor: '#d10000', fillOpacity: 0.12, interactive: false }).addTo(s.strato);
       // UPN e PUA hanno un segnaposto con la sigla, diverso dai punti dei soccorritori. L'HTML e' fisso.
-      for (const p of visibili) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: `riferimento ${p.sigla.toLowerCase()} ${p.codice === null || p.codice === undefined ? '' : `india${p.codice}`}`, html: p.sigla === 'UCL' ? FURGONE : `<b>${p.sigla}</b>`, ...(p.sigla === 'UCL' ? { iconSize: [52, 36] as [number, number], iconAnchor: [26, 34] as [number, number] } : { iconSize: [44, 30] as [number, number], iconAnchor: [22, 38] as [number, number] }) }), zIndexOffset: 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, -36] }).addTo(s.strato);
+      for (const p of visibili) {
+        const cercata = p.sigla === 'UPN' || p.sigla === 'PUA';
+        const forma = cercata ? { html: omino(p.sigla), iconSize: [52, 61] as [number, number], iconAnchor: [26, 49] as [number, number] }
+          : p.sigla === 'UCL' ? { html: FURGONE, iconSize: [52, 36] as [number, number], iconAnchor: [26, 34] as [number, number] }
+            : { html: `<b>${p.sigla}</b>`, iconSize: [44, 30] as [number, number], iconAnchor: [22, 38] as [number, number] };
+        L.marker([p.lat, p.lon], { icon: L.divIcon({ ...forma, className: `${cercata ? 'cercata' : 'riferimento'} ${p.sigla.toLowerCase()} ${p.codice === null || p.codice === undefined ? '' : `india${p.codice}`}` }), zIndexOffset: cercata ? 1100 : 1000 }).bindTooltip(scritta(p.nome), { direction: 'top', offset: [0, cercata ? -46 : -36] }).addTo(s.strato);
+      }
       // Si inquadra una volta sola: gli aggiornamenti non spostano la vista scelta dall'operatore.
       // Gli estremi dei cerchi, perche' l'area di ricerca resti tutta nell'inquadratura.
       const bordi = mostrati.flatMap(p => { if (p.sigla === 'RIT' || p.sigla === 'UCL') return [p]; const a = RAGGIO / 111320, b = a / Math.cos(p.lat * Math.PI / 180); return [{ lat: p.lat - a, lon: p.lon - b }, { lat: p.lat + a, lon: p.lon + b }]; });
@@ -113,7 +121,7 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
   return (<>
     {percorsi.length > 0 && <label className="mostra-tracce"><input type="checkbox" checked={conTracce} onChange={e => setTracce(e.target.checked)} /> Mostra i percorsi</label>}
     {(disegni.length > 0 || riferimenti.length > 0) && <div className="strati" role="group" aria-label="Cosa mostrare sulla mappa">
-      {GRUPPI.filter(([k]) => disegni.some(d => gruppo(d) === k) || (k === 'sigle' && riferimenti.length > 0)).map(([k, nome]) =>
+      {GRUPPI.filter(([k]) => disegni.some(d => gruppo(d) === k) || (k === 'sigle' && riferimenti.length > 0) || (k === 'area' && mostrati.some(p => p.sigla === 'UPN' || p.sigla === 'PUA'))).map(([k, nome]) =>
         <button type="button" key={k} aria-pressed={!spenti.includes(k)} onClick={() => commuta(k)}>{nome}</button>)}
       {doppi && <span className="fonte">UPN · PUA · UCL da: {(['global', 'gestionale'] as const).map(f => <button type="button" key={f} aria-pressed={fonte === f} onClick={() => scegli(f)}>{f === 'global' ? 'Global' : 'Gestionale'}</button>)}</span>}
       {disegni.some(d => d.tipo === 'zona') && <span className="legenda-zone"><i className="rossa" />da battere <i className="arancio" />in battuta <i className="verde" />battuta</span>}</div>}
