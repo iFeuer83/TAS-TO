@@ -18,11 +18,11 @@ export function GlobalInTestata() {
 }
 
 /** Riquadro accanto alle mappe. */
-export default function Global({ ricerca, aperta, dati }: { ricerca: number; aperta: boolean; dati: { file: string; salvato: string; visto: string; fermo: boolean; sistema: string | null } | null }) {
+export default function Global({ ricerca, aperta, dati, soloStato }: { soloStato?: boolean; ricerca: number; aperta: boolean; dati: { file: string; salvato: string; visto: string; fermo: boolean; sistema: string | null } | null }) {
   const s = usa(), mio = s.ricerca === ricerca;
   if (!aperta && !dati) return null;
   return (<div id="global" className="global solo-schermo">
-    {aperta && (mio
+    {aperta && !soloStato && (mio
       ? <>{!s.attivo && <button type="button" onClick={riattiva}>Riattiva collegamento</button>} <button type="button" onClick={() => collega(ricerca)}>Cambia cartella</button> <button type="button" onClick={scollega}>Scollega</button></>
       : <button type="button" onClick={() => collega(ricerca)}>Collega Global</button>)}
     <span>{dati ? <>Global aggiornato: <strong>{dati.salvato.slice(8, 10)}/{dati.salvato.slice(5, 7)} ore {dati.salvato.slice(11)}</strong> ({dati.file})</> : 'Zone di Global non ancora ricevute.'}</span>

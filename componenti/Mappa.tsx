@@ -22,7 +22,7 @@ const RAGGIO = 1000;
 // Furgone rosso dell'Unita' di Comando Locale, con la sigla sulla fiancata e il lampeggiante blu.
 const FURGONE = '<svg viewBox="0 0 52 36" width="52" height="36"><path d="M2 9q0-3 3-3h31q2 0 3.5 2l7 9 3 2q1.500 1 1.500 3v7H2z" fill="#c01825" stroke="#fff" stroke-width="2"/><path d="M37 10l6 8h-8v-8z" fill="#cfe6ff"/><rect x="20" y="1" width="9" height="5" rx="2" fill="#1479ff" stroke="#fff"/><text x="17" y="22" font-size="12" font-weight="bold" font-family="Arial" fill="#fff" text-anchor="middle">UCL</text><g fill="#1c2126" stroke="#fff" stroke-width="2"><circle cx="13" cy="29" r="5"/><circle cx="40" cy="29" r="5"/></g></svg>';
 
-export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, riferimenti = NESSUNO, disegni = VUOTO }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean; bassa?: boolean; riferimenti?: Riferimento[]; disegni?: Disegno[] }) {
+export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, foglio, riferimenti = NESSUNO, disegni = VUOTO }: { punti: Punto[]; segni: Segno[]; percorsi: Percorso[]; centro: [number, number] | null; piccola?: boolean; bassa?: boolean; foglio?: boolean; riferimenti?: Riferimento[]; disegni?: Disegno[] }) {
   const dove = useRef<HTMLDivElement>(null);
   const stato = useRef<{ mappa: Cartina; strato: LayerGroup; inquadrata: boolean } | null>(null);
   const [conTracce, setTracce] = useState(true);
@@ -106,5 +106,5 @@ export default function Mappa({ punti, segni, percorsi, centro, piccola, bassa, 
       {doppi && <span className="fonte">UPN · PUA · UCL da: {(['global', 'gestionale'] as const).map(f => <button type="button" key={f} aria-pressed={fonte === f} onClick={() => scegli(f)}>{f === 'global' ? 'Global' : 'Gestionale'}</button>)}</span>}
       {disegni.some(d => d.tipo === 'zona') && <span className="legenda-zone"><i className="rossa" />da battere <i className="arancio" />in battuta <i className="verde" />battuta</span>}</div>}
     {lontani.map(t => <p key={t} className="avviso">{t}. Controlla quale è giusto.</p>)}
-    <div ref={dove} className={bassa ? 'cartina bassa' : 'cartina'} /></>);
+    <div ref={dove} className={foglio ? 'cartina foglio' : bassa ? 'cartina bassa' : 'cartina'} /></>);
 }

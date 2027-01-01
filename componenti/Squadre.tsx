@@ -61,7 +61,7 @@ export default function Squadre({ squadre, missioni, liberi, numeri, ricercaId, 
           {!bloccato && <><Tappa s={s} ricercaId={ricercaId} />
             <button onClick={() => setAperta({ s, cosa: 'orari' })}>Orari ed esito</button>
             <button onClick={() => setAperta({ s, cosa: 'dati' })}>Modifica</button></>}
-          <a className="bottone" href={`/ricerca/${ricercaId}/squadre/${s.id}`}>Modulo da stampare</a>
+          
         </div>
       </section>);
   };

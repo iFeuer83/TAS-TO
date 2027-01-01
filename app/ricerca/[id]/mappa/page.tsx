@@ -3,31 +3,22 @@ import { abbinaPosizione, rimuoviNumeri, pulisciSegnalazioni } from '@/app/posiz
 import Aggiorna from '@/componenti/Aggiorna';
 import Mappa from '@/componenti/Mappa';
 import Global from '@/componenti/Global';
-import { daGlobal } from '@/lib/global';
 import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
-import { squadreAttive } from '@/lib/dati';
-import { riferimenti } from '@/lib/riferimenti';
-import { luogo } from '@/lib/luogo';
 import { contesto } from '@/lib/pagina';
-import { localizzazione, posizioni } from '@/lib/posizioni';
-import { nomeSquadra } from '@/lib/squadre';
-import { segnalazioni, tracce } from '@/lib/tracce';
+import { datiMappa } from '@/lib/mappa';
+import { localizzazione } from '@/lib/posizioni';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PaginaMappa({ params }: { params: Promise<{ id: string }> }) {
   const { utente, ricerca: r } = await contesto(params);
   if (!await localizzazione()) redirect(`/ricerca/${r.id}`);
-  const [{ collegati, sconosciuti, senza }, attive, segnalate, percorsi, global] = await Promise.all([posizioni(r.id), squadreAttive(r.id), segnalazioni(r.id), tracce(r.id), daGlobal(r.id)]);
-  const segni = segnalate.filter(s => s.lat !== null).map(s => ({ id: s.id, tipo: s.tipo, titolo: `${s.tipo} ${s.quando.slice(11)} · ${s.squadra ?? s.nominativo}`, lat: s.lat!, lon: s.lon! }));
-  const squadra = new Map(attive.flatMap(s => s.componenti.map(c => [c.presenza_id, nomeSquadra(s)] as const)));
-  const punti = collegati.filter(c => c.lat !== null).map(c => ({ id: c.id, nome: c.nominativo, squadra: squadra.get(c.id) ?? 'senza squadra', lat: c.lat!, lon: c.lon!, vecchia: !c.inDiretta || c.minuti! > 15 }));
-  const p = luogo(r);
+  const { collegati, sconosciuti, senza, squadra, segnalate, percorsi, global, mappa } = await datiMappa(r);
   return (<><Testata utente={utente} ricerca={r} attiva="mappa" /><Aggiorna /><main className="ampio">
-    <h1>Posizioni <small>{punti.length} sulla mappa</small></h1>
-    <Global ricerca={r.id} aperta={r.stato === 'aperta'} dati={global} />
-    <Mappa disegni={global?.disegni} punti={punti} segni={segni} riferimenti={riferimenti(r)} percorsi={percorsi.map(t => ({ ...t, nome: `${t.nome} · ${squadra.get(t.id) ?? 'senza squadra'}` }))} centro={p ? [p.lat, p.lon] : null} />
+    <h1>Posizioni <small>{mappa.punti.length} sulla mappa</small></h1>
+    <Global soloStato ricerca={r.id} aperta={r.stato === 'aperta'} dati={global} />
+    <Mappa {...mappa} />
     <p className="nota">Punto rosso: aggiornato. Punto grigio: fermo da oltre 15 minuti . Giallo: reperto. Azzurro: punto di interesse. Rosso grande: SOS. Segnaposto rossi UPN e PUA: persona cercata; il cerchio è l'area di ricerca, 1 km di raggio. Furgone: UCL. RIT: punto di ritrovamento, nel colore del codice INDIA.</p>
     {percorsi.length > 0 && <section className="scheda"><h2>Percorsi ({percorsi.length})</h2><ul className="percorsi">{percorsi.map(t => {
       const url = `/ricerca/${r.id}/tracce?persona=${encodeURIComponent(t.id)}&formato=`;
