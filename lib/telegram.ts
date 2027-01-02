@@ -37,6 +37,13 @@ export async function daInviare(r: Ricerca): Promise<string | null> {
   return da && oreTra(da, adesso()) >= ORE_AGGIORNAMENTO ? `Aggiornamento da inviare: ${x.ultimo ? `l'ultimo è del ${dataOra(x.ultimo)}` : 'nessun messaggio ancora inviato'}` : null;
 }
 
+/** Le specialita' dei VVF presenti, senza numeri. Chi e' generico non si elenca; "Drago" e' il nome usato dai VVF per l'elicottero. */
+function specialisti(qui: { ente: string | null; specializzazione: string | null }[]) {
+  const nomi = new Set(qui.filter(p => p.ente === 'Vigili del Fuoco' && p.specializzazione && !['ALTRI', 'Non indicata', 'Unità SAR'].includes(p.specializzazione))
+    .map(p => (p.specializzazione === 'Elicottero VVF' ? 'Drago' : p.specializzazione!.replace(/ VVF$/, ''))));
+  return nomi.size ? ` (${[...nomi].sort((a, b) => a.localeCompare(b, 'it')).join(', ')})` : '';
+}
+
 /** Testo proposto. Solo numeri e sigle: nessun nominativo ne' cellulare. */
 export async function bozza(r: Ricerca, t: Turno) {
   const [qui, c, eventi, ultimo, squadre, totale] = await Promise.all([
@@ -61,7 +68,7 @@ export async function bozza(r: Ricerca, t: Turno) {
     }
   }
   righe.push('', chiusa ? `Soccorritori intervenuti: ${totale[0].n}` : `Personale presente: ${qui.length} (intervenuti in tutto: ${totale[0].n})`);
-  if (!chiusa && enti.size) righe.push(...[...enti].sort((a, b) => b[1] - a[1]).map(([e, n]) => `• ${e}: ${n}`));
+  if (!chiusa && enti.size) righe.push(...[...enti].sort((a, b) => b[1] - a[1]).map(([e, n]) => `• ${e}: ${n}${e === 'Vigili del Fuoco' ? specialisti(qui) : ''}`));
   if (!chiusa) {
     righe.push('', `Squadre in attività: ${fuori.length}, rientrate: ${squadre.filter(s => s.rientro).length}, in preparazione: ${squadre.filter(s => !s.uscita).length}`);
     if (fuori.length) righe.push(`Fuori: ${fuori.map(s => `${nomeSquadra(s)}${s.missione ? ` (${s.missione})` : ''}`).join(', ')}`);
