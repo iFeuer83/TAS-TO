@@ -36,7 +36,7 @@ export async function inviaGlobal(id: number, file: string, salvato: string, dis
     return nuovo && nuovo !== ora[k] && (!ora[k] || stesso(ora[k], vecchio)) ? [{ sql: `UPDATE ricerche SET ${k} = ? WHERE id = ?`, args: [nuovo, id] }] : [];
   });
   await scrivi([...compila, { sql: 'INSERT INTO global_mappa (ricerca_id, file, salvato, visto_il, da, disegni, sistema) VALUES (?,?,?,?,?,?,?) ON CONFLICT (ricerca_id) DO UPDATE SET file = excluded.file, salvato = excluded.salvato, visto_il = excluded.visto_il, da = excluded.da, disegni = excluded.disegni, sistema = excluded.sistema',
-    args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.nome, JSON.stringify(buoni), String(sistema).slice(0, 80)] }]);
+    args: [id, String(file).slice(0, 120), String(salvato).slice(0, 16), adesso(), u.firma, JSON.stringify(buoni), String(sistema).slice(0, 80)] }]);
   revalidatePath('/', 'layout');
   return {};
 }

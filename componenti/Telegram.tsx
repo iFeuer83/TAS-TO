@@ -6,12 +6,12 @@ import { adesso } from '@/lib/tempo';
 import AllegaMappa, { type DatiFoto } from './AllegaMappa';
 import Modulo from './Modulo';
 
-export function Messaggio({ ricercaId, iniziale, aggiunte, operatori, gruppo, prova, admin, foto }: { foto: DatiFoto; ricercaId: number; iniziale: string; aggiunte: { id: number; riga: string }[]; operatori: string[]; gruppo: string | null; prova: boolean; admin: boolean }) {
+export function Messaggio({ ricercaId, iniziale, aggiunte, operatori, gruppo, prova, admin, foto, io }: { io: string; foto: DatiFoto; ricercaId: number; iniziale: string; aggiunte: { id: number; riga: string }[]; operatori: string[]; gruppo: string | null; prova: boolean; admin: boolean }) {
   // In una simulazione invia solo l'admin.
   const fermo = prova && !admin;
   const testata = prova ? '⚠️ PROVA - SIMULAZIONE, dati inventati ⚠️\n\n' : '';
   const [testo, setTesto] = useState(iniziale);
-  const [operatore, setOperatore] = useState('');
+  const [operatore, setOperatore] = useState(operatori.includes(io) ? io : '');
   const [copiato, setCopiato] = useState(false);
   const [pronta, setPronta] = useState(true);
   const segna = useCallback((ok: boolean) => setPronta(ok), []);

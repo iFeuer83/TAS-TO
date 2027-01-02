@@ -4,10 +4,12 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { leggi } from './db';
 
-export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' | 'visualizzatore' };
+export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' | 'visualizzatore'; compila: Compila | null; firma: string };
+/** Operatore TAS 2 dichiarato su questo PC e turni per cui lo ha confermato. Senza nome: un admin che non compila. */
+export type Compila = { nome: string | null; turni: number[] };
 /** Chi e' in sola lettura non e' mai operatore ne' admin, qualunque cosa dica la colonna ruolo. */
 export const RUOLO = "CASE WHEN sola_lettura = 1 THEN 'visualizzatore' ELSE ruolo END";
-const COOKIE = 'tasto', ORE = 16;
+const COOKIE = 'tasto', CHI = 'tasto_chi', ORE = 16;
 
 export function creaHash(password: string) {
   const sale = randomBytes(16).toString('hex');
@@ -34,15 +36,34 @@ export async function apriSessione(id: number, hash: string) {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ORE * 3600
   });
 }
-export async function chiudiSessione() { (await cookies()).delete(COOKIE); }
+export async function chiudiSessione() { const c = await cookies(); c.delete(COOKIE); c.delete(CHI); }
+
+/** Il nome vale per il PC, non per l'utente: piu' PC entrano con lo stesso utente. */
+export async function segnaCompila(nome: string | null, turno: number) {
+  const prima = await chiCompila();
+  const turni = [...(prima?.nome === nome ? prima.turni : []), turno].slice(-10);
+  const testo = Buffer.from(JSON.stringify({ nome, turni })).toString('base64url');
+  (await cookies()).set(CHI, `${testo}.${firma(`chi.${testo}`).toString('hex')}`, {
+    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ORE * 3600
+  });
+}
+async function chiCompila(): Promise<Compila | null> {
+  const [testo, sigillo, ...altro] = (await cookies()).get(CHI)?.value.split('.') ?? [];
+  if (!testo || !sigillo || altro.length || !uguali(firma(`chi.${testo}`), Buffer.from(sigillo, 'hex'))) return null;
+  return JSON.parse(Buffer.from(testo, 'base64url').toString());
+}
+/** Come si firma nel registro: il nome dichiarato, seguito dall'utente con cui si e' entrati. */
+export const conNome = (u: Utente, nome: string | null): Utente => ({ ...u, firma: nome ? `${nome} (${u.nome})` : u.nome });
 
 export async function utenteCorrente(): Promise<Utente | null> {
   const parti = (await cookies()).get(COOKIE)?.value.split('.') ?? [];
   if (parti.length !== 4) return null;
   const [id, scade, imp, sigillo] = parti;
   if (!uguali(firma(`${id}.${scade}.${imp}`), Buffer.from(sigillo, 'hex')) || Number(scade) < Date.now()) return null;
-  const [u] = await leggi<Utente & { hash: string }>(`SELECT id, nome, ${RUOLO} ruolo, hash FROM utenti WHERE id = ? AND attivo = 1`, [Number(id)]);
-  return u && impronta(u.hash) === imp ? { id: u.id, nome: u.nome, ruolo: u.ruolo } : null;
+  const [u] = await leggi<Pick<Utente, 'id' | 'nome' | 'ruolo'> & { hash: string }>(`SELECT id, nome, ${RUOLO} ruolo, hash FROM utenti WHERE id = ? AND attivo = 1`, [Number(id)]);
+  if (!u || impronta(u.hash) !== imp) return null;
+  const compila = await chiCompila();
+  return conNome({ id: u.id, nome: u.nome, ruolo: u.ruolo, compila, firma: u.nome }, compila?.nome ?? null);
 }
 /** Solo per il quadro della situazione: entra chiunque abbia un accesso, anche in sola lettura. */
 export async function richiediLettore(): Promise<Utente> {

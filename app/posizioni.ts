@@ -39,7 +39,7 @@ export async function abbinaPosizione(f: FormData): Promise<{ errore?: string } 
 
 export async function prendiSos(f: FormData): Promise<{ errore?: string } | void> {
   const u = await richiediUtente();
-  await scrivi([{ sql: 'UPDATE segnalazioni SET presa_da = ?, presa_il = ? WHERE id = ? AND presa_il IS NULL', args: [u.nome, adesso(), Number(f.get('id'))] }]);
+  await scrivi([{ sql: 'UPDATE segnalazioni SET presa_da = ?, presa_il = ? WHERE id = ? AND presa_il IS NULL', args: [u.firma, adesso(), Number(f.get('id'))] }]);
   revalidatePath('/', 'layout');
 }
 

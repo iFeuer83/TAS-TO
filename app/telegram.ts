@@ -29,7 +29,7 @@ export async function inviaTelegram(f: FormData): Promise<{ errore?: string } | 
     const mappa = String(f.get('mappa') ?? '');
     if (mappa) esitoMappa = await fotoTelegram(g.id, mappa, r.prova ? '⚠️ PROVA - Mappa della simulazione' : 'Mappa della ricerca') ? 'inviata' : 'non arrivata';
   }
-  await scrivi([{ sql: 'INSERT INTO telegram_invii (ricerca_id, quando, utente, operatore, testo, consegna, mappa) VALUES (?,?,?,?,?,?,?)', args: [rid, adesso(), u.nome, operatore, messaggio, aMano ? 'a mano' : 'inviato', esitoMappa] }]);
+  await scrivi([{ sql: 'INSERT INTO telegram_invii (ricerca_id, quando, utente, operatore, testo, consegna, mappa) VALUES (?,?,?,?,?,?,?)', args: [rid, adesso(), u.firma, operatore, messaggio, aMano ? 'a mano' : 'inviato', esitoMappa] }]);
   revalidatePath('/', 'layout');
 }
 

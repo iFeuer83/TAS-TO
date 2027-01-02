@@ -7,7 +7,7 @@ import Elimina from '@/componenti/Elimina';
 import NuovaRicerca from '@/componenti/NuovaRicerca';
 import Testata from '@/componenti/Testata';
 import { richiediUtente } from '@/lib/auth';
-import { inAttesa, ricerche, simulazione } from '@/lib/dati';
+import { inAttesa, operatoriTas, ricerche, simulazione } from '@/lib/dati';
 import { riassunto } from '@/lib/esito';
 import { faiArrivare } from '@/lib/simulazione';
 import { adesso, dataOra, ORE_RIAPERTURA, perInput, riapribile } from '@/lib/tempo';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 export default async function Home() {
   const utente = await richiediUtente();
   await faiArrivare();
-  const [tutte, attesa, sim] = await Promise.all([ricerche(), inAttesa(), simulazione()]);
+  const [tutte, attesa, sim, tas] = await Promise.all([ricerche(), inAttesa(), simulazione(), operatoriTas()]);
   const finte = sim ? await inAttesa(sim.id) : [];
   const aperte = tutte.filter(x => x.stato === 'aperta'), admin = utente.ruolo === 'admin';
   const chiuse = tutte.filter(x => x.stato === 'chiusa' && (admin || riapribile(x.chiusa_il)));
@@ -36,7 +36,7 @@ export default async function Home() {
     {finte.length > 0 && <p className="avviso prova-attesa"><strong>SIMULAZIONE: {finte.length} registrazioni in attesa.</strong> {sim!.ricerca_id ? 'Assegnale dalla ricerca di prova.' : 'Scegli "Simula una ricerca", poi comune e località.'}</p>}
     {aperte.length ? <section className="scheda"><h2>{aperte.length === 1 ? 'Ricerca attiva' : 'Ricerche attive'}</h2><ul className="ricerche">{aperte.map(riga)}</ul></section>
       : <section className="scheda neutra"><Icona di="ucl" lato={84} /><div><h1>Nessuna ricerca attiva</h1><p>Creane una nuova{chiuse.length > 0 && (admin ? ', oppure scegli una ricerca chiusa da consultare' : ', oppure riapri quella appena chiusa')}.</p></div></section>}
-    <NuovaRicerca ricerche={note} ora={perInput(adesso())} provaAperta={aperte.find(x => x.prova)?.id} />
+    <NuovaRicerca operatori={tas.map(o => o.nome)} admin={admin} ricerche={note} ora={perInput(adesso())} provaAperta={aperte.find(x => x.prova)?.id} />
     {admin && <NuovaSimulazione s={sim} />}
     {chiuse.length > 0 && <section className="scheda"><h2>{admin ? 'Ricerche chiuse' : 'Chiuse di recente'} <span className="conta">{chiuse.length}</span></h2>{!admin && <p className="nota">Puoi riaprire una ricerca entro {ORE_RIAPERTURA} ore dalla chiusura. Dopo, serve un admin.</p>}<ul className="ricerche">{chiuse.map(riga)}</ul></section>}
   </main></>);

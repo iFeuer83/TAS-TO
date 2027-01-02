@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
-import { apriSessione, chiudiSessione, creaHash, richiediUtente, uguali, verificaHash, type Utente } from '@/lib/auth';
+import { apriSessione, chiudiSessione, conNome, creaHash, richiediUtente, segnaCompila, uguali, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
@@ -13,6 +13,7 @@ import { RIFERIMENTI } from '@/lib/riferimenti';
 import { scollegaNonPresenti } from '@/lib/posizioni';
 import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
+import { nomiTurno } from '@/lib/postazioni';
 import { faiArrivare, inventa } from '@/lib/simulazione';
 import { adesso, dataOra, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
@@ -26,7 +27,7 @@ function quando(f: FormData, k: string) {
 }
 const traccia = (u: Utente, azione: string, rif: string | number, dettagli?: unknown) => ({
   sql: 'INSERT INTO modifiche (quando, utente, azione, riferimento, dettagli) VALUES (?,?,?,?,?)',
-  args: [adesso(), u.nome, azione, String(rif), dettagli ? JSON.stringify(dettagli) : null]
+  args: [adesso(), u.firma, azione, String(rif), dettagli ? JSON.stringify(dettagli) : null]
 });
 function telefono(s: string | null) {
   if (!s) return null;
@@ -45,7 +46,7 @@ const aggiorna = () => revalidatePath('/', 'layout');
 const evento = (u: Utente, ricercaId: number | 'nuova', origine: string, q: string, chi: string, testoEvento: string, dove: string | null = null, riscrivi = false) => ({
   sql: `INSERT INTO cronologico (ricerca_id, origine, quando, chi, evento, coordinate1, inserita_da, inserita_il) VALUES (${ricercaId === 'nuova' ? '(SELECT MAX(id) FROM ricerche)' : '?'},?,?,?,?,?,?,?)
     ON CONFLICT (ricerca_id, origine) DO UPDATE SET quando = excluded.quando, annullata = 0${riscrivi ? ', evento = excluded.evento, coordinate1 = excluded.coordinate1' : ''}`,
-  args: [...(ricercaId === 'nuova' ? [] : [ricercaId]), origine, q, chi, testoEvento, dove, u.nome, adesso()]
+  args: [...(ricercaId === 'nuova' ? [] : [ricercaId]), origine, q, chi, testoEvento, dove, u.firma, adesso()]
 });
 const annullaAutomatico = (ricercaId: number, origine: string) => ({ sql: 'UPDATE cronologico SET annullata = 1 WHERE ricerca_id = ? AND origine = ?', args: [ricercaId, origine] });
 
@@ -76,7 +77,45 @@ export async function esci() { await chiudiSessione(); redirect('/login'); }
 
 /* ---------- Ricerca e turni ---------- */
 
-const CAMPI_TURNO = ['turno_tas', 'telefono_pca', 'canale_uhf', 'canale_vhf', 'turno_servizio', 'funzionario', 'capo_turno', 'operatori_tas2'];
+const CAMPI_TURNO = ['turno_tas', 'telefono_pca', 'canale_uhf', 'canale_vhf', 'turno_servizio', 'funzionario', 'capo_turno', 'operatori_tas2', 'op_gestionale', 'op_global'];
+
+/** Operatori TAS 2 e postazioni, obbligatori quando si apre una ricerca e a ogni cambio turno. */
+async function operatori(f: FormData): Promise<{ errore: string } | { nomi: string; gestionale: string; global: string }> {
+  const nomi = nomiTurno(testo(f, 'operatori_tas2')), gestionale = testo(f, 'op_gestionale') ?? '', global = testo(f, 'op_global') ?? '';
+  if (!nomi.length) return { errore: 'Scegli almeno un operatore TAS 2.' };
+  const noti = new Set((await leggi<{ nome: string }>('SELECT nome FROM operatori_tas')).map(o => o.nome));
+  const ignoto = nomi.find(n => !noti.has(n));
+  if (ignoto) return { errore: `${ignoto} non è nell'elenco degli operatori TAS 2.` };
+  if (!nomi.includes(gestionale)) return { errore: 'Indica quale operatore TAS 2 usa il gestionale.' };
+  if (!nomi.includes(global)) return { errore: 'Indica quale operatore TAS 2 usa Global Mapper.' };
+  return { nomi: nomi.join(', '), gestionale, global };
+}
+
+/** Chi sta usando questo PC. Se prende una postazione la lascia chi c'era; se non era nel turno ci entra. */
+export async function dichiaraOperatore(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), nome = testo(f, 'nome');
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  const t = (await turni(rid)).at(-1);
+  if (!t || t.id !== numero(f, 'turno_id')) return { errore: 'Intanto è iniziato un nuovo turno: ricarica la pagina.' };
+  if (f.get('cosa') === 'admin') {
+    if (u.ruolo !== 'admin') return { errore: 'Solo un admin può entrare senza nome.' };
+    await segnaCompila(null, t.id);
+    return aggiorna();
+  }
+  const nomi = nomiTurno(t.operatori_tas2);
+  if (!nome || (!nomi.includes(nome) && !(await leggi('SELECT 1 FROM operatori_tas WHERE nome = ?', [nome])).length)) return { errore: 'Scegli il nome dall\'elenco degli operatori TAS 2.' };
+  const gestionale = f.get('op_gestionale') === 'si', global = f.get('op_global') === 'si';
+  if (!gestionale && !global) return { errore: 'Segna se usi il gestionale, Global Mapper o entrambi.' };
+  const posto = (mio: boolean, prima: string | null) => mio ? nome : prima === nome ? null : prima;
+  const ora = { op_gestionale: posto(gestionale, t.op_gestionale), op_global: posto(global, t.op_global) };
+  await scrivi([
+    { sql: 'UPDATE turni SET operatori_tas2 = ?, op_gestionale = ?, op_global = ? WHERE id = ?', args: [[...new Set([...nomi, nome])].join(', '), ora.op_gestionale, ora.op_global, t.id] },
+    traccia(conNome(u, nome), 'operatore al PC', rid, { turno: t.id, ...ora })
+  ]);
+  await segnaCompila(nome, t.id);
+  aggiorna();
+}
 
 export async function creaRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
@@ -84,6 +123,9 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   if (!comune || !comuni.includes(comune)) return { errore: 'Scegli il comune dall\'elenco.' };
   if (!inizio) return { errore: 'Indica data e ora di inizio del turno.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  const op = await operatori(f);
+  if ('errore' in op) return { errore: op.errore };
+  const io = conNome(u, op.gestionale);
   // Va sempre detto se e' una prova: un intervento vero puo' capitare in ogni momento.
   const scelta = f.get('tipo');
   if (scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è una ricerca vera o una simulazione.' };
@@ -106,10 +148,12 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   const r = await scrivi([
     ...prima,
     { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,COALESCE(?, (SELECT MAX(id) FROM simulazioni)))', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, maiuscolo(testo(f, 'localita')), prova] },
-    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas) VALUES (last_insert_rowid(), ?, ?)', args: [inizio, testo(f, 'turno_tas')] },
-    evento(u, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
-    traccia(u, 'ricerca creata', comune)
+    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, operatori_tas2, op_gestionale, op_global) VALUES (last_insert_rowid(), ?, ?, ?, ?, ?)', args: [inizio, testo(f, 'turno_tas'), op.nomi, op.gestionale, op.global] },
+    evento(io, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
+    traccia(io, 'ricerca creata', comune)
   ]);
+  // Chi apre la ricerca sta al gestionale: su questo PC non serve chiederlo di nuovo.
+  await segnaCompila(op.gestionale, Number(r[prima.length + 1].lastInsertRowid));
   if (scelta === 'prova') await faiArrivare();
   aggiorna();
   redirect(`/ricerca/${Number(r[prima.length].lastInsertRowid)}`);
@@ -184,6 +228,8 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   const ultimo = (await turni(rid)).at(-1);
   if (!inizio || (ultimo && inizio <= ultimo.inizio)) return { errore: 'Il nuovo turno deve iniziare dopo quello attuale.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  const op = await operatori(f);
+  if ('errore' in op) return { errore: op.errore };
   const istr = [];
   for (const p of await presenti(rid)) {
     const scelta = f.get(`esito_${p.id}`);
@@ -201,9 +247,9 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   }
   if (ultimo && (!ultimo.fine || ultimo.fine > inizio)) istr.push({ sql: 'UPDATE turni SET fine = ? WHERE id = ?', args: [inizio, ultimo.id] });
   await scrivi([...istr,
-    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, telefono_pca, canale_uhf, canale_vhf) VALUES (?,?,?,?,?,?)', args: [rid, inizio, testo(f, 'turno_tas'), ultimo?.telefono_pca ?? null, ultimo?.canale_uhf ?? null, ultimo?.canale_vhf ?? null] },
+    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, telefono_pca, canale_uhf, canale_vhf, operatori_tas2, op_gestionale, op_global) VALUES (?,?,?,?,?,?,?,?,?)', args: [rid, inizio, testo(f, 'turno_tas'), ultimo?.telefono_pca ?? null, ultimo?.canale_uhf ?? null, ultimo?.canale_vhf ?? null, op.nomi, op.gestionale, op.global] },
     evento(u, rid, `turno:${randomUUID()}`, inizio, 'UCL', `Cambio turno: inizia il turno TAS ${testo(f, 'turno_tas')}.`),
-    traccia(u, 'nuovo turno', rid, { inizio })
+    traccia(u, 'nuovo turno', rid, { inizio, ...op })
   ]);
   aggiorna();
   redirect(`/ricerca/${rid}`);
@@ -236,7 +282,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   const ora = adesso(), [codice, il, dove, , altri] = trovata;
   await scrivi([
     { sql: 'UPDATE turni SET fine = ? WHERE ricerca_id = ? AND fine IS NULL', args: [ora, id] },
-    { sql: 'INSERT INTO chiusure (ricerca_id, chiusa_il, chiusa_da, motivo, codice, ritrovata_il, ritrovata_dove, squadra, ritrovata_altri, note_chiusura) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [id, ora, u.nome, motivo, codice, il, dove, nomeSq, altri, note] },
+    { sql: 'INSERT INTO chiusure (ricerca_id, chiusa_il, chiusa_da, motivo, codice, ritrovata_il, ritrovata_dove, squadra, ritrovata_altri, note_chiusura) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [id, ora, u.firma, motivo, codice, il, dove, nomeSq, altri, note] },
     { sql: `UPDATE ricerche SET stato = 'chiusa', chiusa_il = ?, numero_relazione = ?, anno_relazione = ?, motivo = ?, note_chiusura = ?,
         codice = ?, ritrovata_il = ?, ritrovata_dove = ?, ritrovata_squadra = ?, ritrovata_altri = ? WHERE id = ?`, args: [ora, x.rel, x.anno, motivo, note, ...trovata, id] },
     motivo === 'ritrovamento'
@@ -260,7 +306,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
   await scrivi([
     // Il turno torna in corso solo se a terminarlo era stata la chiusura, non l'operatore.
     { sql: 'UPDATE turni SET fine = NULL WHERE ricerca_id = ? AND fine = ? AND id = (SELECT id FROM turni WHERE ricerca_id = ? ORDER BY inizio DESC, id DESC LIMIT 1)', args: [id, r.chiusa_il, id] },
-    { sql: 'UPDATE chiusure SET riaperta_il = ?, riaperta_da = ?, motivo_riapertura = ? WHERE id = (SELECT MAX(id) FROM chiusure WHERE ricerca_id = ?) AND riaperta_il IS NULL', args: [adesso(), u.nome, motivo, id] },
+    { sql: 'UPDATE chiusure SET riaperta_il = ?, riaperta_da = ?, motivo_riapertura = ? WHERE id = (SELECT MAX(id) FROM chiusure WHERE ricerca_id = ?) AND riaperta_il IS NULL', args: [adesso(), u.firma, motivo, id] },
     { sql: "UPDATE ricerche SET stato = 'aperta', chiusa_il = NULL WHERE id = ?", args: [id] },
     evento(u, id, `riapertura:${randomUUID()}`, adesso(), 'UCL', `Riapertura della ricerca: ${motivo.toLowerCase()}.`),
     traccia(u, 'ricerca riaperta', id, { motivo })
@@ -504,6 +550,16 @@ export async function salvaOperatori(f: FormData): Promise<Esito> {
   await scrivi([...doppi, ...istr, traccia(u, 'operatori TAS 2 aggiornati', istr.length, voci.map(v => v.nome))]);
   aggiorna();
 }
+/** Aggiunta veloce di un solo nome, da dove si sceglie l'operatore. Se c'e' gia' restituisce quello. */
+export async function aggiungiOperatore(cognome: string, nome: string): Promise<{ errore: string } | { nome: string }> {
+  const u = await richiediUtente(true);
+  const pulito = (s: string) => String(s).replace(/[,\s]+/g, ' ').trim().toUpperCase(), intero = `${pulito(cognome)} ${pulito(nome)}`;
+  if (!pulito(cognome) || !pulito(nome) || intero.length > 80) return { errore: 'Servono cognome e nome.' };
+  const gia = (await leggi<{ nome: string }>('SELECT nome FROM operatori_tas')).find(o => chiaveNome(o.nome) === chiaveNome(intero));
+  if (!gia) await scrivi([{ sql: 'INSERT OR IGNORE INTO operatori_tas (nome) VALUES (?)', args: [intero] }, traccia(u, 'operatori TAS 2 aggiornati', 1, [intero])]);
+  aggiorna();
+  return { nome: gia?.nome ?? intero };
+}
 export async function togliOperatore(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const id = numero(f, 'id'), [o] = await leggi<{ nome: string }>('SELECT nome FROM operatori_tas WHERE id = ?', [id]);
@@ -677,7 +733,7 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
     if (prima.origine?.startsWith('squadra:') && prima.quando !== q) return { errore: 'Questo orario viene dalla squadra: correggilo in Composizione squadre, "Orari ed esito".' };
     await scrivi([{ sql: 'UPDATE cronologico SET quando = ?, chi = ?, come = ?, evento = ?, coordinate1 = ?, coordinate2 = ?, importante = ? WHERE id = ? AND ricerca_id = ?', args: [q, chi, come, descrizione, ...coord, importante, id, rid] }, traccia(u, 'evento modificato', id, { prima })]);
   } else if (scritte && !punto) return { errore: `Coordinate non riconosciute: scrivile ${ESEMPI}.` };
-  else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il, importante) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [q, chi, come, descrizione, ...coord, rid, u.nome, adesso(), importante] }]);
+  else await scrivi([{ sql: 'INSERT INTO cronologico (quando, chi, come, evento, coordinate1, coordinate2, ricerca_id, inserita_da, inserita_il, importante) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [q, chi, come, descrizione, ...coord, rid, u.firma, adesso(), importante] }]);
   aggiorna();
 }
 /** Un registro non si cancella: la riga resta, barrata. */

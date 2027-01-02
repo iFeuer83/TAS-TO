@@ -3,13 +3,14 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { creaRicerca } from '@/app/azioni';
 import Modulo from './Modulo';
+import OperatoriTas from './OperatoriTas';
 import TurnoTas from './TurnoTas';
 
 const PIEMONTE = /\((TO|VC|NO|CN|AT|AL|BI|VB)\)$/;
 const semplice = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export type Nota = { id: number; comune: string; stato: string; apribile: boolean; riapribile: boolean; dettagli: string };
-export default function NuovaRicerca({ ricerche, ora, provaAperta }: { ricerche: Nota[]; provaAperta?: number; ora: string }) {
+export default function NuovaRicerca({ ricerche, ora, provaAperta, operatori, admin }: { operatori: string[]; admin: boolean; ricerche: Nota[]; provaAperta?: number; ora: string }) {
   const [comuni, setComuni] = useState<string[]>([]);
   const [fuori, setFuori] = useState(false);
   const [comune, setComune] = useState('');
@@ -33,6 +34,7 @@ export default function NuovaRicerca({ ricerche, ora, provaAperta }: { ricerche:
         <label className="largo">Località (facoltativa) <input name="localita" /></label>
         <label>Inizio turno <input type="datetime-local" name="inizio" defaultValue={ora} required /></label>
         <TurnoTas />
+        <OperatoriTas elenco={operatori} admin={admin} obbligatorio />
       </div>
       {uguali.length > 0 && (
         <div className="avviso">

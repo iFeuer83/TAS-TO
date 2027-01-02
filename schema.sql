@@ -72,3 +72,7 @@ ALTER TABLE ricerche ADD COLUMN ucl TEXT;
 
 -- Utente visualizzatore: vede solo il quadro della situazione, qualunque sia il ruolo.
 ALTER TABLE utenti ADD COLUMN sola_lettura INTEGER NOT NULL DEFAULT 0;
+
+-- Operatori TAS 2 del turno che stanno al gestionale e a Global Mapper: uno per postazione, puo' essere lo stesso.
+ALTER TABLE turni ADD COLUMN op_gestionale TEXT;
+ALTER TABLE turni ADD COLUMN op_global TEXT;

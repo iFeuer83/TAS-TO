@@ -80,7 +80,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
           <optgroup label="Altri canali">{Array.from({ length: CANALI_VHF }, (_, i) => i + 1).filter(n => !VHF_PRINCIPALI.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup></select></label>
         <div title="Si può scegliere più di un turno"><span className="etichetta-campo">Turno di servizio</span><div className="scelta compatta">{TURNI_TAS.map(x => <label key={x}><input type="checkbox" name="turno_servizio" value={x} defaultChecked={(t.turno_servizio ?? '').split(', ').includes(x)} /> {x}</label>)}</div></div>
         {campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
-        <OperatoriTas valore={t.operatori_tas2} elenco={operatori.map(o => o.nome)} />
+        <OperatoriTas key={`${t.operatori_tas2}${t.op_gestionale}${t.op_global}`} valore={t.operatori_tas2} posti={{ op_gestionale: t.op_gestionale, op_global: t.op_global }} elenco={operatori.map(o => o.nome)} admin={utente.ruolo === 'admin'} />
       </div>
       {!chiusa && <button className="primario">Salva turno</button>}
     </Modulo>
