@@ -79,6 +79,8 @@ var TAS_TRADUZIONI = [
   ['ente', 'Soccorritore Volontario', 'Volontari'],
   ['ente', 'C.N.S.A.S.', 'Soccorso Alpino'],
   ['spec', 'Altro', 'ALTRI'],
+  // Campo lasciato vuoto: non e' un'anomalia.
+  ['spec', '', 'Non indicata'],
   ['spec', 'S.A.P.R. VV.F.', 'SAPR'],
   ['spec', 'SAPR/UAS Altro ente', 'SAPR'],
   ['spec', 'SAF VV.F.', 'SAF'],
