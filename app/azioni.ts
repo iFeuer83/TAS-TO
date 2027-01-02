@@ -132,7 +132,7 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   const comune = testo(f, 'comune'), inizio = quando(f, 'inizio');
   if (!comune || !comuni.includes(comune)) return { errore: 'Scegli il comune dall\'elenco.' };
   if (!inizio) return { errore: 'Indica data e ora di inizio del turno.' };
-  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno in servizio: A, B, C o D.' };
   const op = await operatori(f);
   if ('errore' in op) return { errore: op.errore };
   // Va sempre detto se e' una prova: un intervento vero puo' capitare in ogni momento.
@@ -158,7 +158,7 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   const r = await scrivi([
     ...prima,
     { sql: 'INSERT INTO ricerche (comune, provincia, localita, prova) VALUES (?,?,?,COALESCE(?, (SELECT MAX(id) FROM simulazioni)))', args: [comune, comune.match(/\((\w\w)\)$/)?.[1] ?? null, maiuscolo(testo(f, 'localita')), prova] },
-    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, operatori_tas2, op_gestionale, op_global) VALUES (last_insert_rowid(), ?, ?, ?, ?, ?)', args: [inizio, testo(f, 'turno_tas'), op.nomi, op.gestionale, op.global] },
+    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, turno_servizio, operatori_tas2, op_gestionale, op_global) VALUES (last_insert_rowid(), ?, ?, ?, ?, ?, ?)', args: [inizio, testo(f, 'turno_tas'), testo(f, 'turno_tas'), op.nomi, op.gestionale, op.global] },
     evento(io, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(io, 'ricerca creata', comune)
   ]);
@@ -214,12 +214,12 @@ export async function salvaRiferimenti(f: FormData): Promise<Esito> {
 
 /** Dati del turno nell'ordine di CAMPI_TURNO, controllati e in maiuscolo. */
 function datiTurno(f: FormData): { errore: string } | { valori: (string | null)[] } {
-  const servizio = f.getAll('turno_servizio').map(String), vhf = testo(f, 'canale_vhf');
-  if (servizio.some(x => !TURNI_TAS.includes(x))) return { errore: 'Turno di servizio non valido.' };
+  // Una sola scelta: il turno TAS e' il turno in servizio, e le schede li riportano entrambi.
+  const servizio = testo(f, 'turno_tas'), vhf = testo(f, 'canale_vhf');
   if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
   const pca = testo(f, 'telefono_pca')?.replace(/[\s.\-\/]/g, '') || null;
   if (pca && !/^\+?\d{3,15}$/.test(pca)) return { errore: 'Il telefono PCA deve contenere solo il numero.' };
-  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : maiuscolo(testo(f, c))));
+  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio : c === 'telefono_pca' ? pca : maiuscolo(testo(f, c))));
   return { valori };
 }
 
@@ -231,7 +231,7 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   if (u.ruolo !== 'admin' && !nomiTurno(testo(f, 'operatori_tas2')).length && id === (await turni(rid)).at(-1)?.id) return { errore: 'Indica almeno un operatore TAS 2.' };
   const inizio = quando(f, 'inizio'), fine = quando(f, 'fine');
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
-  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno in servizio: A, B, C o D.' };
   if (fine && fine <= inizio) return { errore: 'La fine del turno deve essere dopo l\'inizio.' };
   const dati = datiTurno(f);
   if ('errore' in dati) return { errore: dati.errore };
@@ -250,13 +250,12 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   if (no) return { errore: no };
   const ultimo = (await turni(rid)).at(-1);
   if (!inizio || (ultimo && inizio <= ultimo.inizio)) return { errore: 'Il nuovo turno deve iniziare dopo quello attuale.' };
-  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno in servizio: A, B, C o D.' };
   const dati = datiTurno(f);
   if ('errore' in dati) return { errore: dati.errore };
   const [, pca, uhf, vhf, servizio, funzionario, capo] = dati.valori;
   if (!pca) return { errore: 'Indica il telefono PCA.' };
   if (!uhf && !vhf) return { errore: 'Indica il canale radio, UHF o VHF.' };
-  if (!servizio) return { errore: 'Scegli il turno di servizio.' };
   if (!funzionario) return { errore: 'Indica il funzionario di servizio.' };
   if (!capo) return { errore: 'Indica il capo turno.' };
   const op = await operatori(f);

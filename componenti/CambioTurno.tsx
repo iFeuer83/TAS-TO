@@ -7,15 +7,15 @@ import { dataOra } from '@/lib/tempo';
 import Modulo from './Modulo';
 import { doveSta, nomiTurno } from '@/lib/postazioni';
 import type { Turno } from '@/lib/dati';
-import { CANALI_VHF, TURNI_TAS, VHF_PRINCIPALI } from '@/lib/esito';
+import { CANALI_VHF, VHF_PRINCIPALI } from '@/lib/esito';
 import OperatoriTas from './OperatoriTas';
 import TelefonoPca from './TelefonoPca';
 import TurnoTas from './TurnoTas';
 
 export default function CambioTurno({ telefoni, righe, ricercaId, ora, smonta, operatori, admin }: { smonta: Turno; operatori: string[]; admin: boolean; telefoni: { nome: string; numero: string }[]; righe: Presenza[]; ricercaId: number; ora: string }) {
   const [esito, setEsito] = useState<Record<string, string>>({});
-  // Radio: basta un canale, UHF o VHF. Turno di servizio: almeno uno, si puo' sceglierne piu' d'uno.
-  const [uhf, setUhf] = useState(smonta.canale_uhf ?? ''), [vhf, setVhf] = useState(smonta.canale_vhf ?? ''), [servizio, setServizio] = useState<string[]>([]);
+  // Radio: basta un canale, UHF o VHF.
+  const [uhf, setUhf] = useState(smonta.canale_uhf ?? ''), [vhf, setVhf] = useState(smonta.canale_vhf ?? '');
   const mancanti = righe.filter(r => !esito[r.id]).length;
   return (
     <Modulo azione={cambiaTurno} className="scheda">
@@ -29,7 +29,6 @@ export default function CambioTurno({ telefoni, righe, ricercaId, ora, smonta, o
         <label>Canale radio VHF <select name="canale_vhf" value={vhf} onChange={e => setVhf(e.target.value)} required={!uhf.trim()}><option value="">Nessuno</option>
           <optgroup label="Principali">{VHF_PRINCIPALI.map(n => <option key={n}>{n}</option>)}</optgroup>
           <optgroup label="Altri canali">{Array.from({ length: CANALI_VHF }, (_, i) => i + 1).filter(n => !VHF_PRINCIPALI.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup></select></label>
-        <div><span className="etichetta-campo">Turno di servizio</span><div className="scelta compatta">{TURNI_TAS.map(x => <label key={x}><input type="checkbox" name="turno_servizio" value={x} required={!servizio.length} checked={servizio.includes(x)} onChange={e => setServizio(e.target.checked ? [...servizio, x] : servizio.filter(y => y !== x))} /> {x}</label>)}</div></div>
         <label>Funzionario di servizio <input name="funzionario" required /></label>
         <label>Capo turno <input name="capo_turno" required /></label>
       </div>

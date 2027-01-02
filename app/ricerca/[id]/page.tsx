@@ -18,7 +18,7 @@ import TurnoTas from '@/componenti/TurnoTas';
 import Testata from '@/componenti/Testata';
 import { eFuori } from '@/lib/squadre';
 import { chiusure, inAttesa, operatoriTas, presenti, telefoniPca, squadreAttive } from '@/lib/dati';
-import { CANALI_VHF, TURNI_TAS, VHF_PRINCIPALI } from '@/lib/esito';
+import { CANALI_VHF, VHF_PRINCIPALI } from '@/lib/esito';
 import { contesto } from '@/lib/pagina';
 import { adesso, oreTra, perInput } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
@@ -78,7 +78,6 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <label>Canale radio VHF <select name="canale_vhf" defaultValue={t.canale_vhf ?? ''}><option value="">Nessuno</option>
           <optgroup label="Principali">{VHF_PRINCIPALI.map(n => <option key={n}>{n}</option>)}</optgroup>
           <optgroup label="Altri canali">{Array.from({ length: CANALI_VHF }, (_, i) => i + 1).filter(n => !VHF_PRINCIPALI.includes(n)).map(n => <option key={n}>{n}</option>)}</optgroup></select></label>
-        <div title="Si può scegliere più di un turno"><span className="etichetta-campo">Turno di servizio</span><div className="scelta compatta">{TURNI_TAS.map(x => <label key={x}><input type="checkbox" name="turno_servizio" value={x} defaultChecked={(t.turno_servizio ?? '').split(', ').includes(x)} /> {x}</label>)}</div></div>
         {campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
         <OperatoriTas key={`${t.operatori_tas2}${t.op_gestionale}${t.op_global}`} valore={t.operatori_tas2} posti={{ op_gestionale: t.op_gestionale, op_global: t.op_global }} elenco={operatori.map(o => o.nome)} admin={utente.ruolo === 'admin'} />
       </div>
