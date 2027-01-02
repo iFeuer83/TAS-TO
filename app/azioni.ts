@@ -212,6 +212,17 @@ export async function salvaRiferimenti(f: FormData): Promise<Esito> {
   aggiorna();
 }
 
+/** Dati del turno nell'ordine di CAMPI_TURNO, controllati e in maiuscolo. */
+function datiTurno(f: FormData): { errore: string } | { valori: (string | null)[] } {
+  const servizio = f.getAll('turno_servizio').map(String), vhf = testo(f, 'canale_vhf');
+  if (servizio.some(x => !TURNI_TAS.includes(x))) return { errore: 'Turno di servizio non valido.' };
+  if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
+  const pca = testo(f, 'telefono_pca')?.replace(/[\s.\-\/]/g, '') || null;
+  if (pca && !/^\+?\d{3,15}$/.test(pca)) return { errore: 'Il telefono PCA deve contenere solo il numero.' };
+  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : maiuscolo(testo(f, c))));
+  return { valori };
+}
+
 export async function salvaTurno(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id'), rid = numero(f, 'ricerca_id');
@@ -222,12 +233,9 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   if (fine && fine <= inizio) return { errore: 'La fine del turno deve essere dopo l\'inizio.' };
-  const servizio = f.getAll('turno_servizio').map(String), vhf = testo(f, 'canale_vhf');
-  if (servizio.some(x => !TURNI_TAS.includes(x))) return { errore: 'Turno di servizio non valido.' };
-  if (vhf && !(/^\d{1,3}$/.test(vhf) && Number(vhf) >= 1 && Number(vhf) <= CANALI_VHF)) return { errore: `Il canale VHF va da 1 a ${CANALI_VHF}.` };
-  const pca = testo(f, 'telefono_pca')?.replace(/[\s.\-\/]/g, '') || null;
-  if (pca && !/^\+?\d{3,15}$/.test(pca)) return { errore: 'Il telefono PCA deve contenere solo il numero.' };
-  const valori = CAMPI_TURNO.map(c => (c === 'turno_servizio' ? servizio.join(', ') || null : c === 'telefono_pca' ? pca : maiuscolo(testo(f, c))));
+  const dati = datiTurno(f);
+  if ('errore' in dati) return { errore: dati.errore };
+  const valori = dati.valori;
   await scrivi([
     { sql: `UPDATE turni SET inizio = ?, fine = ?, ${CAMPI_TURNO.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND ricerca_id = ?`, args: [inizio, fine, ...valori, id, rid] },
     traccia(u, 'turno modificato', id)
@@ -243,6 +251,14 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   const ultimo = (await turni(rid)).at(-1);
   if (!inizio || (ultimo && inizio <= ultimo.inizio)) return { errore: 'Il nuovo turno deve iniziare dopo quello attuale.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
+  const dati = datiTurno(f);
+  if ('errore' in dati) return { errore: dati.errore };
+  const [, pca, uhf, vhf, servizio, funzionario, capo] = dati.valori;
+  if (!pca) return { errore: 'Indica il telefono PCA.' };
+  if (!uhf && !vhf) return { errore: 'Indica il canale radio, UHF o VHF.' };
+  if (!servizio) return { errore: 'Scegli il turno di servizio.' };
+  if (!funzionario) return { errore: 'Indica il funzionario di servizio.' };
+  if (!capo) return { errore: 'Indica il capo turno.' };
   const op = await operatori(f);
   if ('errore' in op) return { errore: op.errore };
   const istr = [];
@@ -262,7 +278,7 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
   }
   if (ultimo && (!ultimo.fine || ultimo.fine > inizio)) istr.push({ sql: 'UPDATE turni SET fine = ? WHERE id = ?', args: [inizio, ultimo.id] });
   await scrivi([...istr,
-    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, telefono_pca, canale_uhf, canale_vhf, operatori_tas2, op_gestionale, op_global) VALUES (?,?,?,?,?,?,?,?,?)', args: [rid, inizio, testo(f, 'turno_tas'), ultimo?.telefono_pca ?? null, ultimo?.canale_uhf ?? null, ultimo?.canale_vhf ?? null, op.nomi, op.gestionale, op.global] },
+    { sql: 'INSERT INTO turni (ricerca_id, inizio, turno_tas, telefono_pca, canale_uhf, canale_vhf, turno_servizio, funzionario, capo_turno, operatori_tas2, op_gestionale, op_global) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', args: [rid, inizio, testo(f, 'turno_tas'), pca, uhf, vhf, servizio, funzionario, capo, op.nomi, op.gestionale, op.global] },
     evento(u, rid, `turno:${randomUUID()}`, inizio, 'UCL', `Cambio turno: inizia il turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(u, 'nuovo turno', rid, { inizio, ...op })
   ]);
