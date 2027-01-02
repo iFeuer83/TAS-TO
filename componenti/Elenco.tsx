@@ -118,7 +118,7 @@ export default function Elenco({ righe, presenti, sospese, ricercaId, giorno, or
           <button>Lascia l'UCL ora: fine intervento, rientra in sede</button>
           <small>Registra la partenza con data e ora di adesso. Non riguarda l'uscita in battuta.</small>
         </Modulo>}
-        {p && <Modulo azione={togliPresenza} fatto={() => setAperta(null)} conferma={`Togliere ${p.nominativo} da questa ricerca? Tornerà tra le registrazioni in attesa.`}>
+        {p && <Modulo azione={togliPresenza} fatto={() => setAperta(null)} conferma={`Togliere ${p.nominativo} da questa ricerca? Sparirà dall'elenco e dai contatori, senza risultare rientrato in sede. Se sono aperte altre ricerche, tornerà tra le registrazioni in attesa.`}>
           <input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="id" value={p.id} />
           <button className="testo">Togli da questa ricerca</button>
         </Modulo>}

@@ -378,14 +378,23 @@ export async function faiUscire(f: FormData): Promise<Esito> {
   aggiorna();
 }
 
-/** Riporta il nominativo tra quelli in attesa. */
+/**
+ * Con una sola ricerca aperta del suo genere chi e' in attesa rientra da solo (assegnaAttesa): allora si scarta.
+ * Con piu' ricerche torna in attesa, per poterlo assegnare a un'altra.
+ * Lo scartato ha sempre una partenza, altrimenti lo script del modulo lo conterebbe ancora tra i presenti.
+ */
 export async function togliPresenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = testo(f, 'id');
   if (!await aperta(rid)) return { errore: CHIUSA };
   const s = id && await inSquadra(id, false);
   if (s) return { errore: `Fa parte della squadra ${s}: toglilo prima dalla squadra.` };
-  await scrivi([{ sql: 'UPDATE presenze SET ricerca_id = NULL WHERE id = ? AND ricerca_id = ?', args: [id, rid] }, traccia(u, 'soccorritore tolto dalla ricerca', id ?? '')]);
+  await scrivi([{
+    sql: `UPDATE presenze SET ricerca_id = NULL, scartata = u.sola, partenza = CASE WHEN u.sola THEN COALESCE(partenza, arrivo) ELSE partenza END
+      FROM (SELECT COUNT(*) = 1 sola FROM ricerche WHERE stato = 'aperta' AND (prova = 0) = (SELECT prova = 0 FROM ricerche WHERE id = ?2)) u
+      WHERE presenze.id = ?1 AND ricerca_id = ?2`,
+    args: [id, rid]
+  }, traccia(u, 'soccorritore tolto dalla ricerca', id ?? '')]);
   aggiorna();
 }
 
