@@ -71,7 +71,8 @@ var TAS_ENTI = ['ALTRI', 'Civili', 'Capitaneria di Porto', 'Comunità Montana', 
 
 var TAS_SPEC = ['ALTRI', 'DTS / ROS', 'TLC', 'SA', 'SAF', 'Portuali', 'SAPR', 'TAS 2', 'TAS 1',
   'Fluviali', 'Fluviali VVF', 'Elicottero', 'Elicottero VVF', 'Sommozzatori', 'Sommozzatori VVF',
-  'Cinofili', 'Cinofili VVF', 'Unità SAR', 'GOS', 'RECS', 'AIB', 'Soccorso Neve'];
+  'Cinofili', 'Cinofili VVF', 'Unità SAR', 'GOS', 'RECS', 'AIB', 'Soccorso Neve',
+  'Mobile SAR'];
 
 var TAS_TRADUZIONI = [
   ['ente', 'Altro', 'ALTRI'],
@@ -101,7 +102,8 @@ var TAS_TRADUZIONI = [
   ['spec', 'RECS VV.F.', 'RECS'],
   ['spec', 'AIB VV.F.', 'AIB'],
   ['spec', 'GOS VV.F.', 'GOS'],
-  ['spec', 'Soccorso Neve VV.F.', 'Soccorso Neve']
+  ['spec', 'Soccorso Neve VV.F.', 'Soccorso Neve'],
+  ['spec', 'Mobile SAR VV.F.', 'Mobile SAR']
 ];
 
 /* ---------- Funzioni da eseguire ---------- */

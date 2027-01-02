@@ -18,6 +18,7 @@ const DISEGNI: Record<string, ReactNode> = {
   antenna: <><path d="M24 18L15 44M24 18l9 26M18.5 34h11" {...linea(N)} /><circle cx="24" cy="15" r="4" fill={R} /><path d="M16 23a11 11 0 0 1 0-16M32 23a11 11 0 0 0 0-16M10 28a19 19 0 0 1 0-26M38 28a19 19 0 0 0 0-26" {...linea(B, 2.5)} /></>,
   casco: <><path d="M7 30C7 18 14 9 24 9s17 9 17 21z" fill={N} /><path d="M20 9h8v21h-8z" fill={G} /><rect x="3" y="28" width="42" height="7" rx="3.5" fill={N} /><path d="M24 14l6 3v5c0 4-3 6-6 7-3-1-6-3-6-7v-5z" fill={R} /></>,
   escavatore: <><path d="M20 25L29 8l11 9" {...linea(A, 4.5)} /><path d="M40 17l-1 11" {...linea(A, 4)} /><path d="M33 27h11c1 6-2 10-6 10-3 0-5-2-5-4l3-1z" fill={N} /><path d="M3 21h9v-9h10l3 9v14H3z" fill={A} /><path d="M14.500 14.500h6l2 7h-8z" fill={C} /><path d="M3 27h22" {...linea(R, 2.5)} /><rect x="1" y="34" width="28" height="10" rx="5" fill={N} /><circle cx="7" cy="39" r="2.5" fill={S} /><circle cx="15" cy="39" r="2.5" fill={S} /><circle cx="23" cy="39" r="2.5" fill={S} /></>,
+  cellulare: <><rect x="11" y="3" width="22" height="42" rx="4.5" fill={N} /><rect x="14" y="9" width="16" height="27" rx="1" fill={C} /><path d="M19 6h6" {...linea(S, 2)} /><circle cx="22" cy="40.5" r="2.2" fill={S} /><path d="M22 14a6 6 0 0 1 6 6c0 4-6 11-6 11s-6-7-6-11a6 6 0 0 1 6-6z" fill={R} /><circle cx="22" cy="20" r="2.3" fill={W} /><path d="M37 17a10 10 0 0 1 0 12M41 13a16 16 0 0 1 0 20M7 17a10 10 0 0 0 0 12" {...linea(B, 2.5)} /></>,
   gruppo: <><circle cx="14" cy="17" r="6" fill={P} /><path d="M7 16a7 7 0 0 1 14 0z" fill={B} /><path d="M2 38c0-9 5-13 12-13s12 4 12 13z" fill={B} /><circle cx="33" cy="15" r="7" fill={P} /><path d="M25 14a8 8 0 0 1 16 0z" fill={R} /><path d="M19 41c0-11 6-16 14-16s14 5 14 16z" fill={A} /></>,
   civile: <><rect x="9" y="22" width="30" height="21" rx="7" fill={M} /><path d="M9 44c0-11 6-16 15-16s15 5 15 16z" fill={V} /><path d="M17 29v15M31 29v15" {...linea(M, 3.5)} /><path d="M20 28l4 5 4-5z" fill={W} /><circle cx="24" cy="18" r="9" fill={P} /><path d="M14.5 18C13 9 18 6 24 6s11 3 9.5 12c-1-4-3-5.5-5-6-4 2-8 2-11 1-1.5 1-2.5 3-3 5z" fill="#5b3a24" /><path d="M20.5 22.5q3.5 2.5 7 0" {...linea(N, 1.5)} /></>,
   sole: <><circle cx="24" cy="24" r="10" fill={G} /><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3.5 3.5M34.5 34.5L38 38M38 10l-3.5 3.5M13.5 34.5L10 38" {...linea(A, 3.5)} /></>,
@@ -48,7 +49,7 @@ const DISEGNI: Record<string, ReactNode> = {
 /** Dalla sigla di squadra o dalla specializzazione al disegno. */
 const VOCI: Record<string, string> = {
   SA: 'salvagente', PORTO: 'ancora', SAPR: 'drone', SMZ: 'maschera', FLU: 'gommone', SAF: 'moschettone', ELI: 'elicottero', CINO: 'cane', SAR: 'soccorritore',
-  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', GOS: 'escavatore', 'SOCCORSO NEVE': 'freddo', RECS: 'casco', AIB: 'casco', ALTRI: 'civile',
+  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', GOS: 'escavatore', 'SOCCORSO NEVE': 'freddo', 'MOBILE SAR': 'cellulare', RECS: 'casco', AIB: 'casco', ALTRI: 'civile',
   SOMMOZZATORI: 'maschera', FLUVIALI: 'gommone', ELICOTTERO: 'elicottero', CINOFILI: 'cane'
 };
 export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: number }) {
