@@ -218,6 +218,10 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 .quadro-squadre li { display:flex; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--linea); } .quadro-squadre li > span:not(.stato) { flex:1; min-width:0; } .quadro-squadre .stato { text-align:right; }
 .quadro-due { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; align-items:start; } .quadro .cartina { height:55vh; }
 @media (max-width:640px) { .quadro-numeri { grid-template-columns:1fr 1fr; } }
+/* Piu' persone partite insieme: la barra resta in vista mentre si scorre l'elenco. */
+.segna-partiti { position:sticky; top:0; z-index:5; border:2px solid var(--rosso); } .segna-partiti fieldset { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; } .segna-partiti label { margin:0; } .segna-partiti small { display:block; }
+.segna-partiti input[type=datetime-local] { width:auto; } .segna-partiti input[type=checkbox],.spunta input { width:22px; height:22px; margin:0; } .scelta-tutti,.spunta { display:inline-flex; align-items:center; gap:8px; cursor:pointer; white-space:nowrap; } .spunta { margin:0; padding:8px 4px; }
+.segna-partiti .esito:empty { display:none; } tr.scelto td { background:#dff0e2; }
 /* Telefono: le tabelle larghe diventano schede e il menu occupa poco. Solo schermi stretti: PC e stampe non cambiano. */
 @media screen and (max-width:700px) {
   main { padding:12px 10px 40px; gap:12px; } .scheda,.intestazione { padding:12px; }
@@ -232,5 +236,6 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
   table.schede tr { display:block; position:relative; background:#fff; border:1px solid var(--linea); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
   table.schede td { display:block; border:0; padding:2px 0; background:none; min-width:0; } table.schede td:empty,table.schede td.di-troppo { display:none; }
   table.schede td[data-t] { display:flex; gap:10px; } table.schede td[data-t]::before { content:attr(data-t); flex:0 0 112px; color:var(--muto); font-size:.86rem; }
+  .solo-pc { display:none; }
   table.schede tr.controllare { background:#fff7d1; } table.schede tr.oltre { background:#ffeedb; } table.schede tr.non-battuta { background:#fbdcdc; } table.schede tr.partito { opacity:.75; }
 }

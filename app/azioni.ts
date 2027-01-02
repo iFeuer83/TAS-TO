@@ -14,7 +14,7 @@ import { scollegaNonPresenti } from '@/lib/posizioni';
 import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
 import { faiArrivare, inventa } from '@/lib/simulazione';
-import { adesso, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
+import { adesso, dataOra, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
 export type Esito = { errore?: string } | void;
 
@@ -375,6 +375,29 @@ export async function faiUscire(f: FormData): Promise<Esito> {
   if (s) return { errore: fuoriCon(p.nominativo, s) };
   if (p.arrivo && ora < p.arrivo) return { errore: 'L\'ora di arrivo è successiva ad adesso: correggila da Modifica.' };
   await scrivi([{ sql: 'UPDATE presenze SET partenza = ? WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', args: [ora, id, rid] }, traccia(u, 'uscita rapida', id!, { ora })]);
+  aggiorna();
+}
+
+/** Segna partite piu' persone alla stessa ora: o tutte o nessuna. Chi nel frattempo e' gia' partito conserva la sua ora. */
+export async function segnaPartiti(f: FormData): Promise<Esito> {
+  const u = await richiediUtente();
+  const rid = numero(f, 'ricerca_id'), ora = quando(f, 'ora'), scelti = new Set(f.getAll('id').map(String));
+  if (!await aperta(rid)) return { errore: CHIUSA };
+  if (!scelti.size) return { errore: 'Scegli almeno una persona.' };
+  if (!ora) return { errore: 'Indica l\'ora di partenza.' };
+  if (ora > adesso()) return { errore: 'L\'ora di partenza è nel futuro.' };
+  const chi = (await presenti(rid)).filter(p => scelti.has(p.id));
+  if (!chi.length) return { errore: 'Risultano già partiti.' };
+  const prima = chi.filter(p => p.arrivo && ora < p.arrivo);
+  if (prima.length) return { errore: `Non salvato: a quell'ora non erano ancora arrivati ${prima.map(p => `${p.nominativo} (arrivo ${dataOra(p.arrivo)})`).join(', ')}. Cambia l'ora o togli la spunta.` };
+  for (const p of chi) {
+    const s = await inSquadra(p.id);
+    if (s) return { errore: fuoriCon(p.nominativo, s) };
+  }
+  await scrivi(chi.flatMap(p => [
+    { sql: 'UPDATE presenze SET partenza = ? WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', args: [ora, p.id, rid] },
+    traccia(u, 'partenza di gruppo', p.id, { ora })
+  ]));
   aggiorna();
 }
 
