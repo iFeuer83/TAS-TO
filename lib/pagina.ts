@@ -24,5 +24,5 @@ export async function contesto(params: Promise<{ id: string }>, query?: Promise<
   const voluto = Number((await query)?.turno);
   const posti = await accesso(utente, r, t[t.length - 1]);
   // scrive: falso se la ricerca e' chiusa o se questo PC consulta soltanto.
-  return { utente, scrive: posti.scrive, /** TAS 2 della postazione di questo PC. */ io: posti.mio && t[t.length - 1][posti.mio], ricerca: r, turni: t, turno: t.find(x => x.id === voluto) ?? t[t.length - 1], scelto: voluto || undefined };
+  return { utente, scrive: posti.scrive, ricerca: r, turni: t, turno: t.find(x => x.id === voluto) ?? t[t.length - 1], scelto: voluto || undefined };
 }
