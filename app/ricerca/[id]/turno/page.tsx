@@ -9,7 +9,7 @@ import { elenco, voci, type Presenza } from '@/lib/dati';
 import { contesto } from '@/lib/pagina';
 export const dynamic = 'force-dynamic';
 export default async function RiepilogoTurno({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
-  const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
+  const { utente, scrive, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const [righe, v] = await Promise.all([elenco(t, turni), voci()]);
   const tabella = (titolo: string, k: 'ente' | 'specializzazione', nomi: string[]) => {
     const n = (x: string | null) => righe.filter((p: Presenza) => p[k] === x).length;
@@ -21,7 +21,7 @@ export default async function RiepilogoTurno({ params, searchParams }: { params:
     <div className="intestazione"><Intestazione titolo="Riepilogo turno" r={r} t={t}>
       <dl className="responsabili"><div><dt>Turno di servizio</dt><dd>{t.turno_servizio}</dd></div><div><dt>Funzionario di servizio</dt><dd>{t.funzionario}</dd></div><div><dt>Capo turno</dt><dd>{t.capo_turno}</dd></div><div><dt>Operatori TAS 2</dt><dd>{t.operatori_tas2}</dd></div></dl></Intestazione></div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/turno`} />
-    <p className="solo-schermo"><Stampa />{r.stato === 'aperta' && <> <Link className="bottone" href={`/ricerca/${r.id}?turno=${t.id}`}>Modifica dati del turno</Link></>}</p>
+    <p className="solo-schermo"><Stampa />{scrive && <> <Link className="bottone" href={`/ricerca/${r.id}?turno=${t.id}`}>Modifica dati del turno</Link></>}</p>
     {tabella('Elenco soccorritori', 'ente', v.enti)}{tabella('Elenco specializzazioni', 'specializzazione', v.spec)}
   </main></>);
 }

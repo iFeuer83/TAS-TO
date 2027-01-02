@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import comuni from '../public/comuni.json';
-import { apriSessione, chiudiSessione, conNome, creaHash, richiediUtente, segnaCompila, uguali, verificaHash, type Utente } from '@/lib/auth';
+import { apriSessione, chiudiSessione, creaHash, riconosciPc, richiediUtente, segnaConsulta, uguali, utenteCorrente, verificaHash, type Utente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { ESEMPI, leggiCoordinate, salvabile } from '@/lib/coordinate';
 import { ORFANE, REGISTRATA, SENZA_RICERCA, ricerca, simulazione, squadra, turni, presenti } from '@/lib/dati';
@@ -13,7 +13,8 @@ import { RIFERIMENTI } from '@/lib/riferimenti';
 import { scollegaNonPresenti } from '@/lib/posizioni';
 import { maiuscolo } from '@/lib/maiuscole';
 import { chiaveNome } from '@/lib/nomi';
-import { nomiTurno } from '@/lib/postazioni';
+import { nomiTurno, POSTAZIONI } from '@/lib/postazioni';
+import { CHIUSA, fermo, firmato, occupati } from '@/lib/posti';
 import { faiArrivare, inventa } from '@/lib/simulazione';
 import { adesso, dataOra, ORE_RECENTI, ORE_RIAPERTURA, riapribile } from '@/lib/tempo';
 
@@ -35,11 +36,6 @@ function telefono(s: string | null) {
   if (/^393\d{8,9}$/.test(n)) n = n.slice(2);
   return /^3\d{8,9}$/.test(n) || /^0\d{5,10}$/.test(n) ? n : undefined;
 }
-async function aperta(id: number) {
-  const r = await ricerca(id);
-  return r?.stato === 'aperta' ? r : null;
-}
-const CHIUSA = 'La ricerca è chiusa: per modificarla deve riaprirla un admin.';
 const aggiorna = () => revalidatePath('/', 'layout');
 
 /** Riga automatica del cronologico. Con la stessa origine aggiorna quella esistente, senza toccarne il testo corretto a mano. */
@@ -71,9 +67,16 @@ export async function accedi(f: FormData): Promise<Esito> {
   }
   await scrivi([{ sql: 'UPDATE utenti SET falliti = 0, bloccato_fino = 0 WHERE id = ?', args: [u.id] }]);
   await apriSessione(u.id, u.hash);
+  await riconosciPc();
   redirect('/');
 }
-export async function esci() { await chiudiSessione(); redirect('/login'); }
+export async function esci() {
+  // Chi esce libera la sua postazione.
+  const u = await utenteCorrente();
+  if (u?.pc) await scrivi([{ sql: 'DELETE FROM postazioni WHERE pc = ?', args: [u.pc] }]);
+  await chiudiSessione();
+  redirect('/login');
+}
 
 /* ---------- Ricerca e turni ---------- */
 
@@ -91,29 +94,36 @@ async function operatori(f: FormData): Promise<{ errore: string } | { nomi: stri
   return { nomi: nomi.join(', '), gestionale, global };
 }
 
-/** Chi sta usando questo PC. Se prende una postazione la lascia chi c'era; se non era nel turno ci entra. */
-export async function dichiaraOperatore(f: FormData): Promise<Esito> {
+/** Una delle due postazioni che scrivono, oppure la sola consultazione. Il passaggio da un PC a un altro resta nel registro. */
+export async function prendiPosto(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
-  const rid = numero(f, 'ricerca_id'), nome = testo(f, 'nome');
-  if (!await aperta(rid)) return { errore: CHIUSA };
-  const t = (await turni(rid)).at(-1);
-  if (!t || t.id !== numero(f, 'turno_id')) return { errore: 'Intanto è iniziato un nuovo turno: ricarica la pagina.' };
-  if (f.get('cosa') === 'admin') {
-    if (u.ruolo !== 'admin') return { errore: 'Solo un admin può entrare senza nome.' };
-    await segnaCompila(null, t.id);
+  const rid = numero(f, 'ricerca_id'), scelta = testo(f, 'posto'), r = await ricerca(rid);
+  if (r?.stato !== 'aperta') return { errore: CHIUSA };
+  const t = (await turni(rid)).at(-1)!;
+  if (t.id !== numero(f, 'turno_id')) return { errore: 'Intanto è iniziato un nuovo turno: ricarica la pagina.' };
+  const presi = await occupati(t.id), prima = presi.find(x => x.pc === u.pc);
+  if (scelta === 'consulta') {
+    if (prima) await scrivi([{ sql: 'DELETE FROM postazioni WHERE turno_id = ? AND pc = ?', args: [t.id, u.pc] }, traccia({ ...u, firma: firmato(u, t[prima.posto], prima.posto) }, 'postazione lasciata', rid, { posto: prima.posto, turno: t.id })]);
+    await segnaConsulta(t.id, true);
     return aggiorna();
   }
-  const nomi = nomiTurno(t.operatori_tas2);
-  if (!nome || (!nomi.includes(nome) && !(await leggi('SELECT 1 FROM operatori_tas WHERE nome = ?', [nome])).length)) return { errore: 'Scegli il nome dall\'elenco degli operatori TAS 2.' };
-  const gestionale = f.get('op_gestionale') === 'si', global = f.get('op_global') === 'si';
-  if (!gestionale && !global) return { errore: 'Segna se usi il gestionale, Global Mapper o entrambi.' };
-  const posto = (mio: boolean, prima: string | null) => mio ? nome : prima === nome ? null : prima;
-  const ora = { op_gestionale: posto(gestionale, t.op_gestionale), op_global: posto(global, t.op_global) };
+  if (u.telefono) return { errore: 'Dal telefono si può solo consultare.' };
+  const posto = POSTAZIONI.find(([k]) => k === scelta)?.[0];
+  if (!posto) return { errore: 'Scegli una postazione.' };
+  const nomi = nomiTurno(t.operatori_tas2), nome = t[posto] ?? testo(f, 'nome');
+  if (!nome || (!nomi.includes(nome) && !(await leggi('SELECT 1 FROM operatori_tas WHERE nome = ?', [nome])).length)) return { errore: 'Scegli l\'operatore TAS 2 dall\'elenco.' };
+  const altro = presi.find(x => x.posto === posto && x.pc !== u.pc);
+  // La conferma vale per l'occupazione che si e' vista: se intanto e' cambiata si richiede.
+  if (altro && testo(f, 'forza') !== altro.dal) return { errore: 'Intanto l\'ha presa un altro PC: guarda di nuovo e riprova.' };
+  const pc = await riconosciPc();
   await scrivi([
-    { sql: 'UPDATE turni SET operatori_tas2 = ?, op_gestionale = ?, op_global = ? WHERE id = ?', args: [[...new Set([...nomi, nome])].join(', '), ora.op_gestionale, ora.op_global, t.id] },
-    traccia(conNome(u, nome), 'operatore al PC', rid, { turno: t.id, ...ora })
+    { sql: 'DELETE FROM postazioni WHERE turno_id = ? AND (pc = ? OR (posto = ? AND pc = ?))', args: [t.id, pc, posto, altro?.pc ?? ''] },
+    { sql: 'INSERT OR IGNORE INTO postazioni (turno_id, posto, pc, dal) VALUES (?,?,?,?)', args: [t.id, posto, pc, adesso()] },
+    { sql: `UPDATE turni SET operatori_tas2 = ?, ${posto} = ? WHERE id = ? AND ${posto} IS NULL`, args: [[...new Set([...nomi, nome])].join(', '), nome, t.id] }
   ]);
-  await segnaCompila(nome, t.id);
+  if ((await occupati(t.id)).find(x => x.posto === posto)?.pc !== pc) return { errore: 'Intanto l\'ha presa un altro PC: guarda di nuovo e riprova.' };
+  await scrivi([traccia({ ...u, firma: firmato(u, nome, posto) }, altro ? 'postazione presa a un altro PC' : 'postazione presa', rid, { posto, turno: t.id, ...(altro && { occupata_dal: altro.dal }) })]);
+  await segnaConsulta(t.id, false);
   aggiorna();
 }
 
@@ -125,10 +135,10 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
   const op = await operatori(f);
   if ('errore' in op) return { errore: op.errore };
-  const io = conNome(u, op.gestionale);
   // Va sempre detto se e' una prova: un intervento vero puo' capitare in ogni momento.
   const scelta = f.get('tipo');
   if (scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è una ricerca vera o una simulazione.' };
+  const io = scelta === 'vera' && !u.telefono ? { ...u, firma: firmato(u, op.gestionale, 'op_gestionale') } : u;
   const prima: { sql: string; args: (string | number | null)[] }[] = [];
   let prova: number | null = 0;
   if (scelta === 'prova') {
@@ -152,8 +162,8 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
     evento(io, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(io, 'ricerca creata', comune)
   ]);
-  // Chi apre la ricerca sta al gestionale: su questo PC non serve chiederlo di nuovo.
-  await segnaCompila(op.gestionale, Number(r[prima.length + 1].lastInsertRowid));
+  // Chi apre la ricerca sta al gestionale: su questo PC non serve chiederlo.
+  if (scelta === 'vera' && !u.telefono) await scrivi([{ sql: "INSERT INTO postazioni (turno_id, posto, pc, dal) VALUES (?, 'op_gestionale', ?, ?)", args: [Number(r[prima.length + 1].lastInsertRowid), await riconosciPc(), adesso()] }]);
   if (scelta === 'prova') await faiArrivare();
   aggiorna();
   redirect(`/ricerca/${Number(r[prima.length].lastInsertRowid)}`);
@@ -172,7 +182,8 @@ async function relazione(f: FormData, id: number): Promise<{ errore: string } | 
 export async function salvaRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id');
-  if (!await aperta(id)) return { errore: CHIUSA };
+  const no = await fermo(u, id);
+  if (no) return { errore: no };
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
   const { rel, anno } = x;
@@ -187,7 +198,8 @@ export async function salvaRicerca(f: FormData): Promise<Esito> {
 export async function salvaRiferimenti(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id');
-  if (!await aperta(id)) return { errore: CHIUSA };
+  const no = await fermo(u, id);
+  if (no) return { errore: no };
   const punti = RIFERIMENTI.map(([k, sigla, nome]) => ({ k, sigla, nome, scritto: testo(f, k) }));
   const errato = punti.find(p => p.scritto && !leggiCoordinate(p.scritto));
   if (errato) return { errore: `${errato.sigla}: coordinate incomplete o non riconosciute.` };
@@ -203,7 +215,8 @@ export async function salvaRiferimenti(f: FormData): Promise<Esito> {
 export async function salvaTurno(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id'), rid = numero(f, 'ricerca_id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const inizio = quando(f, 'inizio'), fine = quando(f, 'fine');
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
@@ -224,7 +237,8 @@ export async function salvaTurno(f: FormData): Promise<Esito> {
 export async function cambiaTurno(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), inizio = quando(f, 'inizio');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const ultimo = (await turni(rid)).at(-1);
   if (!inizio || (ultimo && inizio <= ultimo.inizio)) return { errore: 'Il nuovo turno deve iniziare dopo quello attuale.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };
@@ -257,8 +271,9 @@ export async function cambiaTurno(f: FormData): Promise<Esito> {
 
 export async function chiudiRicerca(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
-  const id = numero(f, 'id'), r = await aperta(id);
-  if (!r) return { errore: CHIUSA };
+  const id = numero(f, 'id'), no = await fermo(u, id);
+  if (no) return { errore: no };
+  const r = (await ricerca(id))!;
   const x = await relazione(f, id);
   if ('errore' in x) return { errore: x.errore };
   if (!r.upn && !r.pua) return { errore: 'Per chiudere serve almeno un punto tra UPN e PUA: inseriscilo in Gestione ricerca.' };
@@ -282,6 +297,7 @@ export async function chiudiRicerca(f: FormData): Promise<Esito> {
   const ora = adesso(), [codice, il, dove, , altri] = trovata;
   await scrivi([
     { sql: 'UPDATE turni SET fine = ? WHERE ricerca_id = ? AND fine IS NULL', args: [ora, id] },
+    { sql: 'DELETE FROM postazioni WHERE turno_id IN (SELECT id FROM turni WHERE ricerca_id = ?)', args: [id] },
     { sql: 'INSERT INTO chiusure (ricerca_id, chiusa_il, chiusa_da, motivo, codice, ritrovata_il, ritrovata_dove, squadra, ritrovata_altri, note_chiusura) VALUES (?,?,?,?,?,?,?,?,?,?)', args: [id, ora, u.firma, motivo, codice, il, dove, nomeSq, altri, note] },
     { sql: `UPDATE ricerche SET stato = 'chiusa', chiusa_il = ?, numero_relazione = ?, anno_relazione = ?, motivo = ?, note_chiusura = ?,
         codice = ?, ritrovata_il = ?, ritrovata_dove = ?, ritrovata_squadra = ?, ritrovata_altri = ? WHERE id = ?`, args: [ora, x.rel, x.anno, motivo, note, ...trovata, id] },
@@ -319,6 +335,7 @@ export async function riapriRicerca(f: FormData): Promise<Esito> {
 const svuota = (quali: string, id: number) => [
   { sql: `UPDATE ricerche SET ritrovata_squadra = NULL WHERE id ${quali}`, args: [id] },
   { sql: `DELETE FROM squadra_componenti WHERE squadra_id IN (SELECT id FROM squadre WHERE ricerca_id ${quali})`, args: [id] },
+  { sql: `DELETE FROM postazioni WHERE turno_id IN (SELECT id FROM turni WHERE ricerca_id ${quali})`, args: [id] },
   ...['tracce', 'segnalazioni', 'telegram_invii', 'chiusure', 'cronologico', 'squadre', 'missioni', 'turni', 'global_mappa'].map(t => ({ sql: `DELETE FROM ${t} WHERE ricerca_id ${quali}`, args: [id] }))
 ];
 
@@ -364,8 +381,9 @@ export async function pulisciRegistrazioni(f: FormData): Promise<Esito> {
 export async function assegna(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), ids = f.getAll('presenza').map(String);
-  const r = await aperta(rid);
-  if (!r) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
+  const r = (await ricerca(rid))!;
   if (!ids.length) return { errore: 'Seleziona almeno un nominativo.' };
   const scarta = f.get('cosa') === 'scarta';
   await scrivi([
@@ -381,7 +399,8 @@ export async function assegna(f: FormData): Promise<Esito> {
 export async function salvaPresenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = testo(f, 'id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const nominativo = testo(f, 'nominativo')?.toUpperCase();
   const cellulare = telefono(testo(f, 'cellulare'));
   const arrivo = quando(f, 'arrivo'), partenza = quando(f, 'partenza');
@@ -414,7 +433,8 @@ export async function salvaPresenza(f: FormData): Promise<Esito> {
 export async function faiUscire(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = testo(f, 'id'), ora = adesso();
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const [p] = await leggi<{ nominativo: string; arrivo: string | null }>('SELECT nominativo, arrivo FROM presenze WHERE id = ? AND ricerca_id = ? AND partenza IS NULL', [id, rid]);
   if (!p) return { errore: 'Risulta già uscito.' };
   const s = await inSquadra(id!);
@@ -428,7 +448,8 @@ export async function faiUscire(f: FormData): Promise<Esito> {
 export async function segnaPartiti(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), ora = quando(f, 'ora'), scelti = new Set(f.getAll('id').map(String));
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   if (!scelti.size) return { errore: 'Scegli almeno una persona.' };
   if (!ora) return { errore: 'Indica l\'ora di partenza.' };
   if (ora > adesso()) return { errore: 'L\'ora di partenza è nel futuro.' };
@@ -455,7 +476,8 @@ export async function segnaPartiti(f: FormData): Promise<Esito> {
 export async function togliPresenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = testo(f, 'id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const s = id && await inSquadra(id, false);
   if (s) return { errore: `Fa parte della squadra ${s}: toglilo prima dalla squadra.` };
   await scrivi([{
@@ -470,7 +492,8 @@ export async function togliPresenza(f: FormData): Promise<Esito> {
 export async function risolviPartenza(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), risposta = testo(f, 'risposta'), presenza = testo(f, 'presenza'), ora = quando(f, 'ora');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const chiudi = { sql: "UPDATE risposte_modulo SET stato = 'risolta' WHERE id = ?", args: [risposta] };
   if (f.get('cosa') === 'ignora') {
     await scrivi([chiudi, traccia(u, 'partenza ignorata', risposta ?? '')]);
@@ -588,7 +611,8 @@ const haGps = (s: { componenti: { gps: string | null }[] }) => s.componenti.some
 export async function salvaSquadra(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), tid = numero(f, 'turno_id'), id = numero(f, 'id'), tipo = testo(f, 'tipo') ?? '', num = String(numero(f, 'numero'));
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   if (!/^[1-9]\d{0,3}$/.test(num)) return { errore: 'Il numero della squadra deve essere un numero intero, da 1 in su.' };
   if (!TIPI.includes(tipo)) return { errore: 'Scegli la sigla della squadra.' };
   if (!id && !(await turni(rid)).some(t => t.id === tid)) return { errore: 'Turno non trovato.' };
@@ -657,7 +681,8 @@ export async function salvaSquadra(f: FormData): Promise<Esito> {
 export async function eliminaSquadra(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const s = await squadra(id, rid);
   if (!s || s.uscita) return { errore: 'Si può eliminare solo una squadra mai uscita.' };
   if (!await ultima(rid, s)) return { errore: `Puoi eliminare solo l'ultima ${s.tipo} creata, per non lasciare buchi nella numerazione. Modifica invece i componenti di ${nomeSquadra(s)}.` };
@@ -687,7 +712,8 @@ async function scriviOrari(u: Utente, rid: number, s: Squadra, o: Orari, altro?:
 export async function segnaTappa(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), tappa = f.get('tappa');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const s = await squadra(id, rid);
   // Un doppio clic non deve segnare anche la tappa successiva.
   if (!s || prossima(s)?.[0] !== tappa) return { errore: 'Orario già registrato.' };
@@ -697,7 +723,8 @@ export async function segnaTappa(f: FormData): Promise<Esito> {
 export async function salvaOrari(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   const s = await squadra(id, rid);
   if (!s) return { errore: 'Squadra non trovata.' };
   const o = Object.fromEntries(TAPPE.map(([k]) => [k, quando(f, k)])) as Orari;
@@ -717,7 +744,8 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
   const importante = f.get('importante') ? 1 : 0;
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id'), q = quando(f, 'quando'), chi = maiuscolo(testo(f, 'chi')), come = testo(f, 'come');
   const descrizione = maiuscolo(String(f.get('evento') ?? '').replace(/\r\n/g, '\n').trim());
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   if (!q) return { errore: 'Indica data e ora.' };
   if (q > adesso()) return { errore: 'La data e l\'ora sono nel futuro.' };
   if (!chi || !descrizione) return { errore: 'Indica chi e che cosa è successo.' };
@@ -740,7 +768,8 @@ export async function salvaEvento(f: FormData): Promise<Esito> {
 export async function annullaEvento(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const rid = numero(f, 'ricerca_id'), id = numero(f, 'id');
-  if (!await aperta(rid)) return { errore: CHIUSA };
+  const no = await fermo(u, rid);
+  if (no) return { errore: no };
   await scrivi([{ sql: 'UPDATE cronologico SET annullata = 1 WHERE id = ? AND ricerca_id = ?', args: [id, rid] }, traccia(u, 'evento annullato', id)]);
   aggiorna();
 }

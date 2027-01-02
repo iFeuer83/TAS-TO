@@ -226,8 +226,8 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 .operatori ul.postazioni { display:grid; max-width:760px; } .operatori .postazioni li { flex-wrap:wrap; padding:8px 8px 8px 12px; gap:8px 18px; } .postazioni strong { flex:1 1 200px; } .postazioni .posto { display:inline-flex; align-items:center; gap:7px; margin:0; white-space:nowrap; } .operatori .nota { margin:10px 0 0; } .operatori .avviso { margin:10px 0 0; max-width:760px; }
 .nuovo-tas { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:10px 0; } .nuovo-tas label { flex:0 1 220px; margin:0; } .nuovo-tas .errore { flex:1 1 100%; margin:0; }
 .subentro { border:2px solid var(--rosso); border-left-width:10px; border-radius:6px; background:#fdf3f3; padding:14px 18px; margin:18px 0; } .subentro h3 { margin:0 0 6px; color:var(--rosso); font-size:1.2rem; } .subentro p { margin:0 0 10px; } .subentro .operatori li { background:#fff; border:1px solid var(--linea); }
-.chi-compila { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin:0; padding:5px 16px; background:#dfe4e1; border-bottom:1px solid var(--linea); font-size:.95rem; } .chi-compila > button { min-height:0; padding:3px 12px; font-size:.88rem; } .chi-dialogo { width:min(560px,calc(100vw - 24px)); color:var(--ink); }
-.chi-nomi { display:grid; gap:8px; margin:0 0 14px; } .chi-nomi button { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; min-height:56px; text-align:left; } .chi-nomi small { display:inline; margin:0; } .chi-nomi button[aria-pressed=true] { border:2px solid var(--verde); background:#dff0e2; color:var(--ink); } .chi-posti { margin:12px 0 0; }
+.postazione { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin:0; padding:5px 16px; background:#dfe4e1; border-bottom:1px solid var(--linea); font-size:.95rem; } .postazione.consulta { background:#dbe7f5; } .postazione > button { min-height:0; padding:3px 12px; font-size:.88rem; }
+.posti-dialogo { width:min(600px,calc(100vw - 24px)); } .posto-scelta { border:2px solid var(--linea); border-radius:8px; padding:12px 14px; margin:0 0 10px; } .posto-scelta.mio { border-color:var(--verde); background:#dff0e2; } .posto-scelta.preso { background:#f1f3f2; } .posto-scelta fieldset { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; } .posto-scelta fieldset > div:first-of-type { flex:1 1 240px; display:grid; gap:2px; } .posto-scelta strong { font-size:1.1rem; } .posto-nome { flex:1 1 100%; order:-1; } .posto-scelta fieldset > div:first-of-type { order:-2; } .posto-scelta .esito:empty,.posti-fine .esito:empty { display:none; }
 /* Telefono: le tabelle larghe diventano schede e il menu occupa poco. Solo schermi stretti: PC e stampe non cambiano. */
 @media screen and (max-width:700px) {
   main { padding:12px 10px 40px; gap:12px; } .scheda,.intestazione { padding:12px; }
@@ -242,6 +242,6 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
   table.schede tr { display:block; position:relative; background:#fff; border:1px solid var(--linea); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
   table.schede td { display:block; border:0; padding:2px 0; background:none; min-width:0; } table.schede td:empty,table.schede td.di-troppo { display:none; }
   table.schede td[data-t] { display:flex; gap:10px; } table.schede td[data-t]::before { content:attr(data-t); flex:0 0 112px; color:var(--muto); font-size:.86rem; }
-  .solo-pc,.chi-compila { display:none; }
+  .solo-pc { display:none; }
   table.schede tr.controllare { background:#fff7d1; } table.schede tr.oltre { background:#ffeedb; } table.schede tr.non-battuta { background:#fbdcdc; } table.schede tr.partito { opacity:.75; }
 }

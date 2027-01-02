@@ -12,7 +12,7 @@ import { localizzazione } from '@/lib/posizioni';
 export const dynamic = 'force-dynamic';
 
 export default async function PaginaMappa({ params }: { params: Promise<{ id: string }> }) {
-  const { utente, ricerca: r } = await contesto(params);
+  const { utente, scrive, ricerca: r } = await contesto(params);
   if (!await localizzazione()) redirect(`/ricerca/${r.id}`);
   const { collegati, sconosciuti, senza, squadra, segnalate, percorsi, global, mappa } = await datiMappa(r);
   return (<><Testata utente={utente} ricerca={r} attiva="mappa" /><Aggiorna /><main className="ampio">
@@ -38,13 +38,13 @@ export default async function PaginaMappa({ params }: { params: Promise<{ id: st
         {c.lat === null ? 'numero condiviso, posizione non ancora ricevuta' : <>{c.minuti === 0 ? 'adesso' : `${c.minuti} min fa`}{!c.inDiretta && ', non in diretta'} · <a href={`https://www.google.com/maps/search/?api=1&query=${c.lat.toFixed(6)},${c.lon!.toFixed(6)}`} target="_blank" rel="noreferrer">Apri in Google Maps</a></>}</li>)}</ul>
       {senza.length > 0 && <details><summary>Presenti senza Telegram collegato ({senza.length})</summary><p>{senza.map(s => s.nominativo).join(', ')}</p></details>}
     </section>
-    {sconosciuti.length > 0 && <section className="scheda"><h2>Numeri da abbinare ({sconosciuti.length})</h2>
+    {scrive && sconosciuti.length > 0 && <section className="scheda"><h2>Numeri da abbinare ({sconosciuti.length})</h2>
       <p className="nota">Questi telefoni hanno scritto al bot nelle ultime 12 ore, ma il numero non corrisponde a nessun presente. Di solito è chi ha indicato un altro numero nel modulo: scegli il nominativo e tocca Abbina. Se non è un tuo soccorritore, tocca Rimuovi. Alla chiusura della ricerca vengono cancellati.</p>
       {sconosciuti.map(c => <div key={c.chat_id} className="da-abbinare">
-      <Modulo azione={abbinaPosizione} avviso="Abbinato" className="partenza"><input type="hidden" name="chat_id" value={c.chat_id} /><strong>{c.telefono}</strong>
+      <Modulo azione={abbinaPosizione} avviso="Abbinato" className="partenza"><input type="hidden" name="ricerca_id" value={r.id} /><input type="hidden" name="chat_id" value={c.chat_id} /><strong>{c.telefono}</strong>
         <select name="presenza" aria-label={`Chi usa il numero ${c.telefono}`} required defaultValue=""><option value="">Scegli il nominativo…</option>{senza.filter(s => s.cellulare).map(s => <option key={s.id} value={s.id}>{s.nominativo}</option>)}</select>
         <button>Abbina</button></Modulo>
-        <Modulo azione={rimuoviNumeri} avviso="" className="tappa"><input type="hidden" name="chat_id" value={c.chat_id} /><button>Rimuovi</button></Modulo></div>)}
-      {sconosciuti.length > 1 && <Modulo azione={rimuoviNumeri} avviso="" className="tappa" conferma="Rimuovere tutti i numeri da abbinare?">{sconosciuti.map(c => <input key={c.chat_id} type="hidden" name="chat_id" value={c.chat_id} />)}<button>Rimuovi tutti</button></Modulo>}</section>}
+        <Modulo azione={rimuoviNumeri} avviso="" className="tappa"><input type="hidden" name="ricerca_id" value={r.id} /><input type="hidden" name="chat_id" value={c.chat_id} /><button>Rimuovi</button></Modulo></div>)}
+      {sconosciuti.length > 1 && <Modulo azione={rimuoviNumeri} avviso="" className="tappa" conferma="Rimuovere tutti i numeri da abbinare?"><input type="hidden" name="ricerca_id" value={r.id} />{sconosciuti.map(c => <input key={c.chat_id} type="hidden" name="chat_id" value={c.chat_id} />)}<button>Rimuovi tutti</button></Modulo>}</section>}
   </main></>);
 }

@@ -1,15 +1,13 @@
 import 'server-only';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { leggi } from './db';
 
-export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' | 'visualizzatore'; compila: Compila | null; firma: string };
-/** Operatore TAS 2 dichiarato su questo PC e turni per cui lo ha confermato. Senza nome: un admin che non compila. */
-export type Compila = { nome: string | null; turni: number[] };
+export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' | 'visualizzatore'; /** Numero di questo browser. */ pc: string | null; telefono: boolean; /** Turni per cui ha scelto la sola consultazione. */ consulta: number[]; /** Come compare nel registro. */ firma: string };
 /** Chi e' in sola lettura non e' mai operatore ne' admin, qualunque cosa dica la colonna ruolo. */
 export const RUOLO = "CASE WHEN sola_lettura = 1 THEN 'visualizzatore' ELSE ruolo END";
-const COOKIE = 'tasto', CHI = 'tasto_chi', ORE = 16;
+const COOKIE = 'tasto', PC = 'tasto_pc', CONSULTA = 'tasto_consulta', ORE = 16;
 
 export function creaHash(password: string) {
   const sale = randomBytes(16).toString('hex');
@@ -36,24 +34,22 @@ export async function apriSessione(id: number, hash: string) {
     httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ORE * 3600
   });
 }
-export async function chiudiSessione() { const c = await cookies(); c.delete(COOKIE); c.delete(CHI); }
+export async function chiudiSessione() { const c = await cookies(); c.delete(COOKIE); c.delete(CONSULTA); }
 
-/** Il nome vale per il PC, non per l'utente: piu' PC entrano con lo stesso utente. */
-export async function segnaCompila(nome: string | null, turno: number) {
-  const prima = await chiCompila();
-  const turni = [...(prima?.nome === nome ? prima.turni : []), turno].slice(-10);
-  const testo = Buffer.from(JSON.stringify({ nome, turni })).toString('base64url');
-  (await cookies()).set(CHI, `${testo}.${firma(`chi.${testo}`).toString('hex')}`, {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ORE * 3600
-  });
+/** Ogni browser ha un suo numero, che resta anche uscendo: piu' PC entrano con lo stesso utente. */
+export async function riconosciPc() {
+  const c = await cookies(), gia = c.get(PC)?.value;
+  if (gia && /^[0-9a-f]{32}$/.test(gia)) return gia;
+  const nuovo = randomBytes(16).toString('hex');
+  c.set(PC, nuovo, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 365 * 86400 });
+  return nuovo;
 }
-async function chiCompila(): Promise<Compila | null> {
-  const [testo, sigillo, ...altro] = (await cookies()).get(CHI)?.value.split('.') ?? [];
-  if (!testo || !sigillo || altro.length || !uguali(firma(`chi.${testo}`), Buffer.from(sigillo, 'hex'))) return null;
-  return JSON.parse(Buffer.from(testo, 'base64url').toString());
+/** Questo PC ha scelto la sola consultazione per il turno indicato, oppure ci ripensa. */
+export async function segnaConsulta(turno: number, si: boolean) {
+  const c = await cookies(), altri = turniConsultati(c.get(CONSULTA)?.value).filter(x => x !== turno);
+  c.set(CONSULTA, [...altri, ...(si ? [turno] : [])].slice(-10).join('.'), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ORE * 3600 });
 }
-/** Come si firma nel registro: il nome dichiarato, seguito dall'utente con cui si e' entrati. */
-export const conNome = (u: Utente, nome: string | null): Utente => ({ ...u, firma: nome ? `${nome} (${u.nome})` : u.nome });
+const turniConsultati = (v?: string) => (v ?? '').split('.').map(Number).filter(Boolean);
 
 export async function utenteCorrente(): Promise<Utente | null> {
   const parti = (await cookies()).get(COOKIE)?.value.split('.') ?? [];
@@ -62,8 +58,8 @@ export async function utenteCorrente(): Promise<Utente | null> {
   if (!uguali(firma(`${id}.${scade}.${imp}`), Buffer.from(sigillo, 'hex')) || Number(scade) < Date.now()) return null;
   const [u] = await leggi<Pick<Utente, 'id' | 'nome' | 'ruolo'> & { hash: string }>(`SELECT id, nome, ${RUOLO} ruolo, hash FROM utenti WHERE id = ? AND attivo = 1`, [Number(id)]);
   if (!u || impronta(u.hash) !== imp) return null;
-  const compila = await chiCompila();
-  return conNome({ id: u.id, nome: u.nome, ruolo: u.ruolo, compila, firma: u.nome }, compila?.nome ?? null);
+  const c = await cookies();
+  return { id: u.id, nome: u.nome, ruolo: u.ruolo, firma: u.nome, pc: c.get(PC)?.value || null, consulta: turniConsultati(c.get(CONSULTA)?.value), telefono: /Mobi/i.test((await headers()).get('user-agent') ?? '') };
 }
 /** Solo per il quadro della situazione: entra chiunque abbia un accesso, anche in sola lettura. */
 export async function richiediLettore(): Promise<Utente> {

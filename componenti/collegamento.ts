@@ -41,6 +41,7 @@ async function controlla() {
     if (firma === ultimo) {
       const r = await vivoGlobal(stato.ricerca);
       if (r.fine) return await scollega();
+      if (r.errore) return cambia({ messaggio: r.errore });
       if (r.manca) ultimo = '';
       return;
     }

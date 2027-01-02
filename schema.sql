@@ -76,3 +76,5 @@ ALTER TABLE utenti ADD COLUMN sola_lettura INTEGER NOT NULL DEFAULT 0;
 -- Operatori TAS 2 del turno che stanno al gestionale e a Global Mapper: uno per postazione, puo' essere lo stesso.
 ALTER TABLE turni ADD COLUMN op_gestionale TEXT;
 ALTER TABLE turni ADD COLUMN op_global TEXT;
+-- PC che possono scrivere in una ricerca vera: uno al gestionale e uno a Global. Il nuovo turno parte con i posti liberi.
+CREATE TABLE IF NOT EXISTS postazioni (turno_id INTEGER NOT NULL REFERENCES turni(id), posto TEXT NOT NULL CHECK (posto IN ('op_gestionale','op_global')), pc TEXT NOT NULL, dal TEXT NOT NULL, PRIMARY KEY (turno_id, posto), UNIQUE (turno_id, pc));

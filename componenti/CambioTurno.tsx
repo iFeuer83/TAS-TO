@@ -24,7 +24,7 @@ export default function CambioTurno({ righe, ricercaId, ora, smonta, operatori, 
         {nomiTurno(smonta.operatori_tas2).length > 0 && <p>Smontano: {nomiTurno(smonta.operatori_tas2).map(n => `${n}${doveSta(smonta, n) && ` (${doveSta(smonta, n)})`}`).join(', ')}.</p>}
         <p><strong>Scegli chi subentra</strong> e segna chi usa il gestionale e chi Global Mapper. Se qualcuno resta, sceglilo di nuovo.</p>
         <OperatoriTas elenco={operatori} admin={admin} obbligatorio />
-        <p className="nota">Poi ogni PC chiederà chi lo sta usando.</p></section>
+        <p className="nota">Le due postazioni si liberano: poi ogni PC chiederà se è quello del gestionale o di Global Mapper.</p></section>
       <h3>Risultano ancora presenti: {righe.length}</h3>
       {righe.length > 0 && <p><button type="button" onClick={() => setEsito(Object.fromEntries(righe.map(r => [r.id, esito[r.id] ?? 'resta'])))}>Segna &quot;resta&quot; tutti quelli senza scelta</button></p>}
       <div className="scorri"><table><tbody>{righe.map(r => (

@@ -23,9 +23,9 @@ import { contesto } from '@/lib/pagina';
 import { adesso, oreTra, perInput } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Gestione({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
-  const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
-  const chiusa = r.stato === 'chiusa';
-  const [attesa, qui, attive, c, operatori, telefoni, global] = await Promise.all([chiusa ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca(), daGlobal(r.id)]);
+  const { utente, scrive, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
+  const chiusa = r.stato === 'chiusa', fermo = !scrive;
+  const [attesa, qui, attive, c, operatori, telefoni, global] = await Promise.all([fermo ? [] : inAttesa(r.prova), presenti(r.id), squadreAttive(r.id), chiusure(r.id), operatoriTas(), telefoniPca(), daGlobal(r.id)]);
   const punti = riferimenti(r);
   // Da dove viene ciascun punto: si confronta il campo con quello letto da Global Mapper.
   const origine = (k: 'upn' | 'pua' | 'ucl') => {
@@ -43,7 +43,7 @@ export default async function Gestione({ params, searchParams }: { params: Promi
       {utente.ruolo === 'admin' && <Riapri id={r.id} nome={r.comune} />}</div>}
     <Esiti chiusure={c} />
     {attesa.length > 0 && <InAttesa righe={attesa} ricercaId={r.id} vicine={vicine} />}
-    <div id="relazione"><Modulo key={`r${chiusa}`} azione={salvaRicerca} className={`scheda ${chiusa ? 'ferma' : ''}`}>
+    <div id="relazione"><Modulo key={`r${fermo}`} azione={salvaRicerca} className={`scheda ${fermo ? 'ferma' : ''}`}>
       <h2>Ricerca</h2><input type="hidden" name="id" value={r.id} />
       <div className="campi">
         <label>Numero relazione <input name="numero_relazione" defaultValue={r.numero_relazione ?? ''} className={r.numero_relazione ? '' : 'manca'} /></label>
@@ -51,23 +51,23 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         <label className="largo">Località (facoltativa) <input name="localita" defaultValue={r.localita ?? ''} /></label>
       </div>
       <p className="nota">Meteo: previsioni automatiche <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (CC BY 4.0). Non sostituiscono le allerte ufficiali di <a href="https://www.arpa.piemonte.it/temi/meteo" target="_blank" rel="noreferrer">Arpa Piemonte</a>.</p>
-      {!chiusa && <button className="primario">Salva</button>}
+      {!fermo && <button className="primario">Salva</button>}
     </Modulo></div>
-    <div id="punti"><Modulo key={`p${chiusa}${r.upn}${r.pua}${r.ucl}`} azione={salvaRiferimenti} className={`scheda ${chiusa ? 'ferma' : ''}`}>
+    <div id="punti"><Modulo key={`p${fermo}${r.upn}${r.pua}${r.ucl}`} azione={salvaRiferimenti} className={`scheda ${fermo ? 'ferma' : ''}`}>
       <h2>Punti sulla mappa: UPN, PUA e UCL</h2><input type="hidden" name="id" value={r.id} />
       <p className="nota">Della persona cercata serve almeno uno tra UPN e PUA, meglio entrambi.</p>
       {!r.upn && !r.pua && <p className="avviso">UPN e PUA non ancora inseriti.</p>}
       <div className="due-punti">{RIFERIMENTI.map(([k, sigla, nome]) => { const o = origine(k); return <div key={k}><CampoCoordinate compatto nome={k} titolo={sigla === 'UCL' ? nome : `${sigla} · ${nome}`} valore={r[k]} /><p className={`origine ${o.tipo}`}>{o.testo}</p></div>; })}</div>
-      {!chiusa && <button className="primario">Salva punti</button>}
+      {!fermo && <button className="primario">Salva punti</button>}
     </Modulo>
     </div>
     <section className="scheda"><h2>Mappa e zone di Global Mapper</h2>
-      {!chiusa && <p className="info-cartografo solo-schermo">ℹ️ Sezione da utilizzare e completare dal <strong>PC del cartografo</strong>, quello con Global Mapper.</p>}
-      <Global ricerca={r.id} aperta={!chiusa} dati={global} />
+      {!fermo && <p className="info-cartografo solo-schermo">ℹ️ Sezione da utilizzare e completare dal <strong>PC del cartografo</strong>, quello con Global Mapper.</p>}
+      <Global ricerca={r.id} aperta={!fermo} dati={global} />
       {(punti.length > 0 || global) && <Mappa key={`${punti.map(p => `${p.sigla}${p.lat}${p.lon}`).join()}${global ? 'g' : ''}`} bassa punti={[]} segni={[]} percorsi={[]} riferimenti={punti} disegni={global?.disegni} centro={null} />}
     </section>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}`} />
-    <Modulo key={`t${t.id}${chiusa}`} azione={salvaTurno} className={`scheda ${chiusa ? 'ferma' : ''}`}>
+    <Modulo key={`t${t.id}${fermo}`} azione={salvaTurno} className={`scheda ${fermo ? 'ferma' : ''}`}>
       <h2>Turno {turni.indexOf(t) + 1}</h2>
       <input type="hidden" name="id" value={t.id} /><input type="hidden" name="ricerca_id" value={r.id} />
       <div className="campi">
@@ -82,9 +82,9 @@ export default async function Gestione({ params, searchParams }: { params: Promi
         {campo('funzionario', 'Funzionario di servizio')}{campo('capo_turno', 'Capo turno')}
         <OperatoriTas key={`${t.operatori_tas2}${t.op_gestionale}${t.op_global}`} valore={t.operatori_tas2} posti={{ op_gestionale: t.op_gestionale, op_global: t.op_global }} elenco={operatori.map(o => o.nome)} admin={utente.ruolo === 'admin'} />
       </div>
-      {!chiusa && <button className="primario">Salva turno</button>}
+      {!fermo && <button className="primario">Salva turno</button>}
     </Modulo>
-    {!chiusa && <section className="scheda"><h2>Fine turno</h2>
+    {!fermo && <section className="scheda"><h2>Fine turno</h2>
       <p>Risultano presenti {qui.length} soccorritori{inBattuta > 0 && <strong className="oltre"> e {inBattuta} squadre non ancora rientrate</strong>}.</p>
       <p><Link className="bottone" href={`/ricerca/${r.id}/cambio`}>Nuovo turno</Link></p>
       <p><Link className="bottone" href={`/ricerca/${r.id}/chiudi`}>Chiudi ricerca</Link></p></section>}

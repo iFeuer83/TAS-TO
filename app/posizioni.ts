@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { richiediUtente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
+import { fermo } from '@/lib/posti';
 import { segreto } from '@/lib/posizioni';
 import { bot } from '@/lib/telegram';
 import { adesso } from '@/lib/tempo';
@@ -30,7 +31,8 @@ export async function spegniPosizioni(): Promise<{ errore?: string } | void> {
 }
 
 export async function abbinaPosizione(f: FormData): Promise<{ errore?: string } | void> {
-  await richiediUtente();
+  const no = await fermo(await richiediUtente(), Number(f.get('ricerca_id')));
+  if (no) return { errore: no };
   const [p] = await leggi<{ cellulare: string | null }>('SELECT cellulare FROM presenze WHERE id = ?', [String(f.get('presenza') ?? '')]);
   if (!p?.cellulare) return { errore: 'Scegli un nominativo con il cellulare compilato.' };
   await scrivi([{ sql: 'UPDATE localizzazioni SET abbinato = ?, avvisato = 0 WHERE chat_id = ?', args: [p.cellulare, Number(f.get('chat_id'))] }]);
@@ -39,6 +41,9 @@ export async function abbinaPosizione(f: FormData): Promise<{ errore?: string } 
 
 export async function prendiSos(f: FormData): Promise<{ errore?: string } | void> {
   const u = await richiediUtente();
+  // Un SOS si prende in carico da qualunque PC o telefono, anche in sola consultazione: qui fermo serve solo per la firma.
+  const [s] = await leggi<{ ricerca_id: number }>('SELECT ricerca_id FROM segnalazioni WHERE id = ?', [Number(f.get('id'))]);
+  if (s) await fermo(u, s.ricerca_id);
   await scrivi([{ sql: 'UPDATE segnalazioni SET presa_da = ?, presa_il = ? WHERE id = ? AND presa_il IS NULL', args: [u.firma, adesso(), Number(f.get('id'))] }]);
   revalidatePath('/', 'layout');
 }
@@ -64,7 +69,8 @@ export async function pulisciSegnalazioni(f: FormData): Promise<{ errore?: strin
 
 /** Toglie un numero da abbinare (o quelli elencati). Chi serve si ricollega condividendo di nuovo il numero al bot. */
 export async function rimuoviNumeri(f: FormData): Promise<{ errore?: string } | void> {
-  await richiediUtente();
+  const no = await fermo(await richiediUtente(), Number(f.get('ricerca_id')));
+  if (no) return { errore: no };
   const ids = f.getAll('chat_id').map(Number).filter(Boolean);
   if (ids.length) await scrivi(ids.map(id => ({ sql: 'DELETE FROM localizzazioni WHERE chat_id = ?', args: [id] })));
   revalidatePath('/', 'layout');

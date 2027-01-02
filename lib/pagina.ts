@@ -5,6 +5,7 @@ import { assegnaAttesa } from './assegna';
 import { faiArrivare } from './simulazione';
 import { ricerca, turni } from './dati';
 import { leggi } from './db';
+import { accesso } from './posti';
 import { riapribile } from './tempo';
 /** Dati comuni alle pagine di una ricerca. Senza indicazioni si apre l'ultimo turno. */
 export async function contesto(params: Promise<{ id: string }>, query?: Promise<{ turno?: string }>, ancheAppenaChiusa = false) {
@@ -21,5 +22,7 @@ export async function contesto(params: Promise<{ id: string }>, query?: Promise<
   if (r.prova && r.stato === 'aperta') await faiArrivare();
   if (r.stato === 'aperta') await assegnaAttesa(r.id, r.prova);
   const voluto = Number((await query)?.turno);
-  return { utente, ricerca: r, turni: t, turno: t.find(x => x.id === voluto) ?? t[t.length - 1], scelto: voluto || undefined };
+  const posti = await accesso(utente, r, t[t.length - 1]);
+  // scrive: falso se la ricerca e' chiusa o se questo PC consulta soltanto.
+  return { utente, scrive: posti.scrive, /** TAS 2 della postazione di questo PC. */ io: posti.mio && t[t.length - 1][posti.mio], ricerca: r, turni: t, turno: t.find(x => x.id === voluto) ?? t[t.length - 1], scelto: voluto || undefined };
 }

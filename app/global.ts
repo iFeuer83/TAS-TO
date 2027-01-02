@@ -3,16 +3,24 @@ import { revalidatePath } from 'next/cache';
 import { richiediUtente } from '@/lib/auth';
 import { leggi, scrivi } from '@/lib/db';
 import { leggiCoordinate, salvabile } from '@/lib/coordinate';
+import { fermo } from '@/lib/posti';
 import { adesso } from '@/lib/tempo';
 import type { Disegno } from '@/lib/gmp';
 
 const aperta = async (id: number) => (await leggi("SELECT 1 FROM ricerche WHERE id = ? AND stato = 'aperta'", [id])).length > 0;
 const punto = (p: unknown) => Array.isArray(p) && p.length === 2 && p[0] > 35 && p[0] < 48 && p[1] > 6 && p[1] < 19;
 
+const PAUSA = 'In pausa: questo PC è in sola consultazione. Prendi la postazione Global Mapper e riparte da solo.';
+/** Il PC di Global resta spesso senza nessuno davanti al gestionale: dopo un cambio turno la sua cartella continua ad aggiornare, finche' un altro PC non prende quella postazione. */
+const eraGlobal = async (id: number, pc: string | null) => {
+  const [ora, prima] = await leggi<{ pc: string | null }>("SELECT (SELECT pc FROM postazioni WHERE turno_id = t.id AND posto = 'op_global') pc FROM turni t WHERE ricerca_id = ? ORDER BY inizio DESC, id DESC LIMIT 2", [id]);
+  return !!pc && !ora?.pc && prima?.pc === pc;
+};
 /** Disegni letti dal pacchetto di Global Mapper. Arrivano dal browser: si ricontrollano. */
 export async function inviaGlobal(id: number, file: string, salvato: string, disegni: Disegno[], sistema: string): Promise<{ errore?: string; fine?: boolean }> {
   const u = await richiediUtente();
   if (!await aperta(id)) return { fine: true };
+  if (await fermo(u, id) && !await eraGlobal(id, u.pc)) return { errore: PAUSA };
   if (!Array.isArray(disegni) || disegni.length > 1000) return { errore: 'Troppi disegni nel file.' };
   const buoni = disegni.flatMap(d => ['zona', 'linea', 'punto'].includes(d?.tipo) && Array.isArray(d.punti) && d.punti.length > 0 && d.punti.length <= 5000 && d.punti.every(punto)
     ? [{ tipo: d.tipo, nome: String(d.nome).slice(0, 60), stato: String(d.stato).slice(0, 30), punti: d.punti }] : []);
@@ -42,9 +50,10 @@ export async function inviaGlobal(id: number, file: string, salvato: string, dis
 }
 
 /** Il PC di Global e' ancora collegato. */
-export async function vivoGlobal(id: number): Promise<{ fine?: boolean; manca?: boolean }> {
-  await richiediUtente();
+export async function vivoGlobal(id: number): Promise<{ errore?: string; fine?: boolean; manca?: boolean }> {
+  const u = await richiediUtente();
   if (!await aperta(id)) return { fine: true };
+  if (await fermo(u, id) && !await eraGlobal(id, u.pc)) return { errore: PAUSA };
   if (!(await leggi('SELECT 1 FROM global_mappa WHERE ricerca_id = ?', [id])).length) return { manca: true };
   await scrivi([{ sql: 'UPDATE global_mappa SET visto_il = ? WHERE ricerca_id = ?', args: [adesso(), id] }]);
   return {};

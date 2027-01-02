@@ -17,7 +17,7 @@ import { nomeGps, nomeSquadra, oltreLimite, TAPPE } from '@/lib/squadre';
 import { adesso, dataOra, oraBreve } from '@/lib/tempo';
 export const dynamic = 'force-dynamic';
 export default async function Riepilogo({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ turno?: string }> }) {
-  const { utente, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
+  const { utente, scrive, ricerca: r, turni, turno: t, scelto } = await contesto(params, searchParams);
   const tutte = await squadre(t, turni), ora = adesso();
   const global = await daGlobal(r.id);
   const conMappa = await localizzazione() && (r.stato === 'aperta' || riferimenti(r).length > 0 || !!global);
@@ -42,7 +42,7 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
         <tr><th>Aperto</th><th>Chiuso</th><th>Sigle</th><th>Tot.</th><th>ID TL</th><th>Tot.</th>{TAPPE.map(([k, n]) => <th key={k}>{n}</th>)}</tr></thead>
       <tbody>{tutte.map(s => { const c = s.componenti; return (
         <tr key={s.id} className={s.rientro && s.esito === 'non battuta' ? 'non-battuta' : oltreLimite(s, ora) ? 'oltre' : ''}>
-          <td className="solo-schermo situazione"><Stato s={s} adesso={ora} />{r.stato === 'aperta' && <Tappa s={s} ricercaId={r.id} />}</td>
+          <td className="solo-schermo situazione"><Stato s={s} adesso={ora} />{scrive && <Tappa s={s} ricercaId={r.id} />}</td>
           <td className="num di-troppo">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td className="num"><span className="spec"><Icona di={s.tipo} lato={28} /><strong>{nomeSquadra(s)}</strong></span></td><td data-t="Mission">{s.missione}</td>
           <td className="di-troppo">{s.uscita ? 'X' : ''}</td><td className="di-troppo">{s.rientro ? 'X' : ''}</td><td data-t="Unità">{c.length}</td>
           <td data-t="GPS">{c.filter(x => x.gps).map(x => nomeGps(x.gps)).join(', ')}</td><td className="di-troppo">{c.filter(x => x.gps).length}</td><td data-t="Radio TL">{c[0]?.radio}</td><td className="di-troppo">{c.filter(x => x.radio).length}</td>

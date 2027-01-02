@@ -8,7 +8,8 @@ import Allarme, { type Sos } from './Allarme';
 import { daInviare } from '@/lib/telegram';
 import { AvvisiMeteo, MeteoTestata } from './Meteo';
 import { esci } from '@/app/azioni';
-import ChiCompila from './ChiCompila';
+import Postazioni from './Postazioni';
+import { accesso } from '@/lib/posti';
 import { operatoriTas, turni } from '@/lib/dati';
 import { nomiTurno } from '@/lib/postazioni';
 import type { Utente } from '@/lib/auth';
@@ -21,10 +22,9 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
   const richiamo = ricerca && attiva !== 'telegram' ? await daInviare(ricerca) : null;
   const conMappa = ricerca ? await localizzazione() : null;
   const sos = await localizzazione() ? await leggi<Sos>("SELECT s.id, s.ricerca_id, s.tipo, s.nominativo, s.squadra, s.quando, s.foto FROM segnalazioni s JOIN ricerche r ON r.id = s.ricerca_id WHERE s.presa_il IS NULL AND r.stato = 'aperta' ORDER BY s.id") : null;
-  const aperta = ricerca?.stato === 'aperta', io = utente.compila;
-  const [ultimo, tas] = aperta ? await Promise.all([turni(ricerca!.id).then(t => t.at(-1)), operatoriTas()]) : [];
-  // Il nome vale se e' stato confermato per il turno in corso e se e' ancora tra i suoi operatori.
-  const dichiarato = !!ultimo && !!io?.turni.includes(ultimo.id) && (io.nome ? nomiTurno(ultimo.operatori_tas2).includes(io.nome) : utente.ruolo === 'admin');
+  // Le postazioni valgono per l'ultimo turno, anche se se ne sta guardando uno precedente.
+  const [ultimo, tas] = ricerca?.stato === 'aperta' && !ricerca.prova && !utente.telefono ? await Promise.all([turni(ricerca.id).then(t => t.at(-1)!), operatoriTas()]) : [];
+  const posti = ultimo && await accesso(utente, ricerca!, ultimo);
   const q = turno ? `?turno=${turno}` : '';
   return (
     <>{sos && <Allarme sos={sos} />}<header className="testata solo-schermo">
@@ -44,7 +44,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>
-    {ultimo && <ChiCompila key={ultimo.id} turno={{ id: ultimo.id, ricerca_id: ultimo.ricerca_id, operatori_tas2: ultimo.operatori_tas2, op_gestionale: ultimo.op_gestionale, op_global: ultimo.op_global }} elenco={tas!.map(o => o.nome)} attuale={io?.nome ?? null} dichiarato={dichiarato} admin={utente.ruolo === 'admin'} />}
+    {posti && <Postazioni key={ultimo!.id} ricercaId={ricerca!.id} turnoId={ultimo!.id} posti={posti.posti} chiedi={posti.chiedi} inTurno={nomiTurno(ultimo!.operatori_tas2)} elenco={tas!.map(o => o.nome)} admin={utente.ruolo === 'admin'} />}
     <GlobalInTestata />
     {richiamo && <p className="richiamo-telegram solo-schermo"><Link href={`/ricerca/${ricerca!.id}/telegram`}>📨 {richiamo}</Link></p>}
     {!!ricerca?.prova && <p className="prova"><strong>SIMULAZIONE</strong> dati inventati<span className="solo-schermo">{arrivi ? `, ${arrivi} soccorritori ancora in arrivo` : ', sono arrivati tutti'}</span></p>}
