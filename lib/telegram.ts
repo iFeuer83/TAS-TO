@@ -1,7 +1,7 @@
 import 'server-only';
 import { leggiCoordinate } from './coordinate';
 import { RIFERIMENTI } from './riferimenti';
-import { chiusura, cronologico, presenti, type Ricerca, type Turno } from './dati';
+import { chiusura, cronologico, type Ricerca, type Turno } from './dati';
 import { leggi } from './db';
 import { CODICI, nomeMotivo } from './esito';
 import { luogo } from './luogo';
@@ -37,23 +37,32 @@ export async function daInviare(r: Ricerca): Promise<string | null> {
   return da && oreTra(da, adesso()) >= ORE_AGGIORNAMENTO ? `Aggiornamento da inviare: ${x.ultimo ? `l'ultimo è del ${dataOra(x.ultimo)}` : 'nessun messaggio ancora inviato'}` : null;
 }
 
-/** Le specialita' dei VVF presenti, senza numeri. Chi e' generico non si elenca; "Drago" e' il nome usato dai VVF per l'elicottero. */
-function specialisti(qui: { ente: string | null; specializzazione: string | null }[]) {
-  const nomi = new Set(qui.filter(p => p.ente === 'Vigili del Fuoco' && p.specializzazione && !['ALTRI', 'Non indicata', 'Unità SAR'].includes(p.specializzazione))
-    .map(p => (p.specializzazione === 'Elicottero VVF' ? 'Drago' : p.specializzazione!.replace(/ VVF$/, ''))));
-  return nomi.size ? ` (${[...nomi].sort((a, b) => a.localeCompare(b, 'it')).join(', ')})` : '';
+type Intervenuto = { ente: string | null; specializzazione: string | null; partenza: string | null };
+/** Una riga per ente: ✅ se c'e' ancora qualcuno, ❌ se hanno lasciato tutti. Per i VVF anche le specialita', senza numeri. */
+export function righeEnti(tutti: Intervenuto[]) {
+  const gruppi = (righe: Intervenuto[], nome: (p: Intervenuto) => string | null) => {
+    const m = new Map<string, number>();
+    for (const p of righe) { const k = nome(p); if (k) m.set(k, (m.get(k) ?? 0) + (p.partenza ? 0 : 1)); }
+    return [...m].sort(([a, x], [b, y]) => Number(!x) - Number(!y) || a.localeCompare(b, 'it'));
+  };
+  // Chi e' generico non si elenca; "Drago" e' il nome usato dai VVF per l'elicottero.
+  const specialita = (p: Intervenuto) => (!p.specializzazione || ['ALTRI', 'Non indicata', 'Unità SAR'].includes(p.specializzazione) ? null
+    : p.specializzazione === 'Elicottero VVF' ? 'Drago' : p.specializzazione.replace(/ VVF$/, ''));
+  const segno = (n: number) => (n ? '✅' : '❌');
+  return gruppi(tutti, p => p.ente ?? 'Altri').sort((a, b) => b[1] - a[1]).map(([e, n]) => {
+    const s = e === 'Vigili del Fuoco' ? gruppi(tutti.filter(p => p.ente === e), specialita) : [];
+    return `${segno(n)} ${e}: ${n || 'ha lasciato'}${s.length ? ` (${s.map(([x, k]) => `${segno(k)} ${x}`).join(', ')})` : ''}`;
+  });
 }
 
 /** Testo proposto. Solo numeri e sigle: nessun nominativo ne' cellulare. */
 export async function bozza(r: Ricerca, t: Turno) {
-  const [qui, c, eventi, ultimo, squadre, totale] = await Promise.all([
-    presenti(r.id), chiusura(r.id), cronologico(r.id), invii(r.id),
+  const [c, eventi, ultimo, squadre, tutti] = await Promise.all([
+    chiusura(r.id), cronologico(r.id), invii(r.id),
     leggi<{ tipo: string; numero: string | null; missione: string | null; uscita: string | null; rientro: string | null; esito: string | null }>(
       'SELECT tipo, numero, (SELECT tipo || numero FROM missioni WHERE id = squadre.missione_id) missione, uscita, rientro, esito FROM squadre WHERE ricerca_id = ? ORDER BY progressivo', [r.id]),
-    leggi<{ n: number }>('SELECT COUNT(*) n FROM presenze WHERE ricerca_id = ? AND scartata = 0', [r.id])]);
+    leggi<Intervenuto>('SELECT ente, specializzazione, partenza FROM presenze WHERE ricerca_id = ? AND scartata = 0', [r.id])]);
   const chiusa = r.stato === 'chiusa', ora = adesso();
-  const enti = new Map<string, number>();
-  for (const p of qui) enti.set(p.ente ?? 'Altri', (enti.get(p.ente ?? 'Altri') ?? 0) + 1);
   const fuori = squadre.filter(s => s.uscita && !s.rientro), battute = [...new Set(squadre.filter(s => s.esito === 'battuta' && s.missione).map(s => s.missione))];
   const righe = [
     chiusa ? '✅ RICERCA CHIUSA' : '🔴 RICERCA IN CORSO',
@@ -67,8 +76,8 @@ export async function bozza(r: Ricerca, t: Turno) {
       if (mappa(c.ritrovata_dove)) righe.push(`Punto del ritrovamento: ${mappa(c.ritrovata_dove)}`);
     }
   }
-  righe.push('', chiusa ? `Soccorritori intervenuti: ${totale[0].n}` : `Personale presente: ${qui.length} (intervenuti in tutto: ${totale[0].n})`);
-  if (!chiusa && enti.size) righe.push(...[...enti].sort((a, b) => b[1] - a[1]).map(([e, n]) => `• ${e}: ${n}${e === 'Vigili del Fuoco' ? specialisti(qui) : ''}`));
+  righe.push('', chiusa ? `Soccorritori intervenuti: ${tutti.length}` : `Personale presente: ${tutti.filter(p => !p.partenza).length} (intervenuti in tutto: ${tutti.length})`);
+  if (!chiusa && tutti.length) righe.push('✅ sul posto   ❌ ha lasciato', ...righeEnti(tutti));
   if (!chiusa) {
     righe.push('', `Squadre in attività: ${fuori.length}, rientrate: ${squadre.filter(s => s.rientro).length}, in preparazione: ${squadre.filter(s => !s.uscita).length}`);
     if (fuori.length) righe.push(`Fuori: ${fuori.map(s => `${nomeSquadra(s)}${s.missione ? ` (${s.missione})` : ''}`).join(', ')}`);
