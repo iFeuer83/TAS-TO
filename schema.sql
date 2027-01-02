@@ -53,6 +53,13 @@ CREATE TRIGGER IF NOT EXISTS presenze_maiuscole AFTER INSERT ON presenze BEGIN
   UPDATE presenze SET nominativo = upper(nominativo), grado = upper(grado), provenienza = upper(provenienza) WHERE id = NEW.id;
 END;
 
+-- Chi arriva dal modulo come Vigile del Fuoco senza una specialita' precisa conta come Unita' SAR.
+-- Gli inserimenti a mano e le correzioni degli operatori restano come sono.
+CREATE TRIGGER IF NOT EXISTS presenze_vvf_generico AFTER INSERT ON presenze
+  WHEN NEW.origine = 'modulo' AND NEW.ente = 'Vigili del Fuoco' AND NEW.specializzazione IN ('ALTRI', 'Non indicata') BEGIN
+  UPDATE presenze SET specializzazione = 'Unità SAR' WHERE id = NEW.id;
+END;
+
 -- Ultimo punto noto e punto di ultimo avvistamento della persona cercata.
 ALTER TABLE ricerche ADD COLUMN upn TEXT;
 ALTER TABLE ricerche ADD COLUMN pua TEXT;
