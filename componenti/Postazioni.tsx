@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { prendiPosto } from '@/app/azioni';
 import type { Postazioni as Posti } from '@/lib/postazioni';
@@ -8,16 +9,16 @@ import Modulo from './Modulo';
 import NuovoTas from './NuovoTas';
 
 type Posto = { posto: keyof Posti; titolo: string; nome: string | null; dal: string | null; mio: boolean };
-type Props = { ricercaId: number; turnoId: number; posti: Posto[]; chiedi: boolean; inTurno: string[]; elenco: string[]; admin: boolean };
+type Props = { senzaTas: string | null; ricercaId: number; turnoId: number; posti: Posto[]; chiedi: boolean; inTurno: string[]; elenco: string[]; admin: boolean };
 /** Le due postazioni che possono scrivere. Chi non ne ha una consulta soltanto; il server controlla comunque ogni salvataggio. */
-export default function Postazioni({ ricercaId, turnoId, posti, chiedi, inTurno, elenco, admin }: Props) {
+export default function Postazioni({ senzaTas, ricercaId, turnoId, posti, chiedi, inTurno, elenco, admin }: Props) {
   const [voluta, setVoluta] = useState(false), aperta = voluta || chiedi;
   const finestra = useRef<HTMLDialogElement>(null), mia = posti.find(p => p.mio);
   useEffect(() => { const d = finestra.current!; if (!aperta) d.close(); else if (!d.open) d.showModal(); }, [aperta]);
   const chiudi = () => setVoluta(false);
   const dati = <><input type="hidden" name="ricerca_id" value={ricercaId} /><input type="hidden" name="turno_id" value={turnoId} /></>;
-  return <><p className={`postazione solo-schermo ${mia ? '' : 'consulta'}`}>{mia ? <span>Questo PC: <strong>{mia.titolo}</strong>{mia.nome && `, ${mia.nome}`}</span>
-      : <span><strong>Solo consultazione.</strong> {posti.map(p => `${p.titolo}: ${p.dal ? p.nome ?? 'occupata' : 'libera'}`).join(' · ')}</span>}
+  return <>{senzaTas && <p className="manca-tas solo-schermo" role="alert"><Link href={senzaTas}><strong>Manca l&apos;operatore TAS 2 nel turno.</strong> {admin ? 'Gli operatori non possono salvare finché non è indicato: ' : 'Non si può salvare altro finché non è indicato: '}aprilo nei dati del turno.</Link></p>}<p className={`postazione solo-schermo ${mia || admin ? '' : 'consulta'}`}>{mia ? <span>Questo PC: <strong>{mia.titolo}</strong>{mia.nome && `, ${mia.nome}`}</span>
+      : <span><strong>{admin ? 'Admin: puoi modificare anche senza postazione.' : 'Solo consultazione.'}</strong> {posti.map(p => `${p.titolo}: ${p.dal ? p.nome ?? 'occupata' : 'libera'}`).join(' · ')}</span>}
       <button type="button" onClick={() => setVoluta(true)}>{mia ? 'Cambia' : 'Prendi una postazione'}</button></p>
     <dialog ref={finestra} className="posti-dialogo" aria-labelledby="posti-titolo" onCancel={e => { if (chiedi) e.preventDefault(); }} onClose={() => { if (chiedi) finestra.current?.showModal(); else chiudi(); }}>
       {aperta && <><Aggiorna /><h2 id="posti-titolo">Che postazione è questo PC?</h2>
@@ -30,7 +31,7 @@ export default function Postazioni({ ricercaId, turnoId, posti, chiedi, inTurno,
           {!p.mio && <button className={p.dal ? '' : 'primario'}>{p.dal ? 'Prendi questa postazione' : 'Entra qui'}</button>}
         </Modulo>)}
         <Modulo azione={prendiPosto} fatto={chiudi} avviso="" className="posti-fine">{dati}<input type="hidden" name="posto" value="consulta" />
-          <p className="comandi"><button>{mia ? 'Lascia la postazione e consulta' : 'Solo consultazione'}</button>{!chiedi && <button type="button" className="testo" onClick={chiudi}>Chiudi</button>}</p></Modulo>
+          <p className="comandi"><button>{mia ? admin ? 'Lascia la postazione' : 'Lascia la postazione e consulta' : admin ? 'Resto senza postazione' : 'Solo consultazione'}</button>{!chiedi && <button type="button" className="testo" onClick={chiudi}>Chiudi</button>}</p></Modulo>
       </>}
     </dialog></>;
 }

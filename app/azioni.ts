@@ -138,7 +138,7 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
   // Va sempre detto se e' una prova: un intervento vero puo' capitare in ogni momento.
   const scelta = f.get('tipo');
   if (scelta !== 'prova' && scelta !== 'vera') return { errore: 'Indica se è una ricerca vera o una simulazione.' };
-  const io = scelta === 'vera' && !u.telefono ? { ...u, firma: firmato(u, op.gestionale, 'op_gestionale') } : u;
+  const io = scelta === 'vera' && !u.telefono && u.ruolo !== 'admin' ? { ...u, firma: firmato(u, op.gestionale, 'op_gestionale') } : u;
   const prima: { sql: string; args: (string | number | null)[] }[] = [];
   let prova: number | null = 0;
   if (scelta === 'prova') {
@@ -162,8 +162,8 @@ export async function creaRicerca(f: FormData): Promise<Esito> {
     evento(io, 'nuova', 'apertura', inizio, 'UCL', `Apertura della ricerca, ${maiuscolo(testo(f, 'localita')) ? `${maiuscolo(testo(f, 'localita'))}, ` : ''}${comune}. Turno TAS ${testo(f, 'turno_tas')}.`),
     traccia(io, 'ricerca creata', comune)
   ]);
-  // Chi apre la ricerca sta al gestionale: su questo PC non serve chiederlo.
-  if (scelta === 'vera' && !u.telefono) await scrivi([{ sql: "INSERT INTO postazioni (turno_id, posto, pc, dal) VALUES (?, 'op_gestionale', ?, ?)", args: [Number(r[prima.length + 1].lastInsertRowid), await riconosciPc(), adesso()] }]);
+  // Chi apre la ricerca sta al gestionale: su questo PC non serve chiederlo. L'admin non occupa postazioni.
+  if (scelta === 'vera' && !u.telefono && u.ruolo !== 'admin') await scrivi([{ sql: "INSERT INTO postazioni (turno_id, posto, pc, dal) VALUES (?, 'op_gestionale', ?, ?)", args: [Number(r[prima.length + 1].lastInsertRowid), await riconosciPc(), adesso()] }]);
   if (scelta === 'prova') await faiArrivare();
   aggiorna();
   redirect(`/ricerca/${Number(r[prima.length].lastInsertRowid)}`);
@@ -215,8 +215,9 @@ export async function salvaRiferimenti(f: FormData): Promise<Esito> {
 export async function salvaTurno(f: FormData): Promise<Esito> {
   const u = await richiediUtente();
   const id = numero(f, 'id'), rid = numero(f, 'ricerca_id');
-  const no = await fermo(u, rid);
+  const no = await fermo(u, rid, true);
   if (no) return { errore: no };
+  if (u.ruolo !== 'admin' && !nomiTurno(testo(f, 'operatori_tas2')).length && id === (await turni(rid)).at(-1)?.id) return { errore: 'Indica almeno un operatore TAS 2.' };
   const inizio = quando(f, 'inizio'), fine = quando(f, 'fine');
   if (!inizio) return { errore: 'Indica data e ora di inizio.' };
   if (!TURNI_TAS.includes(testo(f, 'turno_tas') ?? '')) return { errore: 'Scegli il turno TAS: A, B, C o D.' };

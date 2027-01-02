@@ -44,7 +44,7 @@ export default async function Testata({ utente, ricerca, attiva, turno }: { uten
           <Link key={k} href={`/ricerca/${ricerca.id}${via}${q}`} aria-current={attiva === k ? 'page' : undefined}><Icona di={disegno} lato={24} />{nome}</Link>)}
       </nav>}
     </header>
-    {posti && <Postazioni key={ultimo!.id} ricercaId={ricerca!.id} turnoId={ultimo!.id} posti={posti.posti} chiedi={posti.chiedi} inTurno={nomiTurno(ultimo!.operatori_tas2)} elenco={tas!.map(o => o.nome)} admin={utente.ruolo === 'admin'} />}
+    {posti && <Postazioni key={ultimo!.id} ricercaId={ricerca!.id} turnoId={ultimo!.id} senzaTas={nomiTurno(ultimo!.operatori_tas2).length ? null : `/ricerca/${ricerca!.id}`} posti={posti.posti} chiedi={posti.chiedi} inTurno={nomiTurno(ultimo!.operatori_tas2)} elenco={tas!.map(o => o.nome)} admin={utente.ruolo === 'admin'} />}
     <GlobalInTestata />
     {richiamo && <p className="richiamo-telegram solo-schermo"><Link href={`/ricerca/${ricerca!.id}/telegram`}>📨 {richiamo}</Link></p>}
     {!!ricerca?.prova && <p className="prova"><strong>SIMULAZIONE</strong> dati inventati<span className="solo-schermo">{arrivi ? `, ${arrivi} soccorritori ancora in arrivo` : ', sono arrivati tutti'}</span></p>}
