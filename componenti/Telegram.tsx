@@ -1,6 +1,8 @@
 'use client';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { cercaGruppi, inviaTelegram, scegliGruppo } from '@/app/telegram';
+import { METEO_IGNOTO, previsioni, testoMeteo } from '@/lib/meteo';
+import { adesso } from '@/lib/tempo';
 import AllegaMappa, { type DatiFoto } from './AllegaMappa';
 import Modulo from './Modulo';
 
@@ -13,6 +15,14 @@ export function Messaggio({ ricercaId, iniziale, aggiunte, operatori, gruppo, pr
   const [copiato, setCopiato] = useState(false);
   const [pronta, setPronta] = useState(true);
   const segna = useCallback((ok: boolean) => setPronta(ok), []);
+  // Il meteo prende il posto della sua riga: le correzioni gia' fatte, o la riga tolta, restano come sono.
+  const [lat, lon] = foto.centro ?? [];
+  useEffect(() => {
+    if (lat === undefined || lon === undefined) return;
+    let via = false;
+    previsioni({ lat, lon }).then(o => { if (!via) setTesto(t => t.replace(METEO_IGNOTO, () => testoMeteo(o, adesso()))); }, () => {});
+    return () => { via = true; };
+  }, [lat, lon]);
   const firma = operatore ? `\n\nInviato da: ${operatore} (TAS 2)` : '';
   return (
     <Modulo azione={inviaTelegram} className="scheda" avviso="Registrato">

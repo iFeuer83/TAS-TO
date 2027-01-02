@@ -81,3 +81,24 @@ export function avvisoBuio(adesso: string, luogo: Luogo, fuori: number): Avviso 
   const manca = minuti(l.ultimaLuce) - qui;
   return manca <= 90 ? { forte: manca <= 45, icona: 'luna', titolo: `Buio tra ${manca} minuti`, testo: `${squadre}. Tramonto alle ${l.tramonto}, ultima luce alle ${l.ultimaLuce}.` } : null;
 }
+
+/* ---------- Meteo nel messaggio Telegram ---------- */
+
+/** Resta nel testo finche' le previsioni non arrivano: chi legge non deve credere che non ci siano avvisi. */
+export const METEO_IGNOTO = 'Meteo: previsioni non disponibili, avvisi non verificati';
+/** Gli avvisi se ce ne sono, altrimenti la previsione. Sono calcolati dall'app: non sono allerte ufficiali. */
+export function testoMeteo(tutte: Ora[], adesso: string): string {
+  const ore = daOra(tutte, adesso).slice(0, ORE_AVVISI);
+  if (ore.length < ORE_AVVISI || ore.some(o => ![o.percepita, o.vento, o.raffica].every(Number.isFinite))) return METEO_IGNOTO;
+  const lista = avvisi(tutte, adesso);
+  // Nel gruppo basta il dato: i consigli che seguono il primo punto restano nel gestionale.
+  if (lista.length) return [`⚠️ Avvisi meteo, prossime ${ORE_AVVISI} ore (da previsioni Open-Meteo, non allerta ufficiale):`, ...lista.map(a => `• ${a.titolo}: ${a.testo.split(/\.(?: |$)/)[0]}`)].join('\n');
+  const ora = cielo(ore[0].codice)[1], peggiore = cielo(Math.max(...ore.map(o => o.codice)))[1], t = ore.map(o => Math.round(o.temp));
+  return `Meteo, prossime ${ORE_AVVISI} ore (Open-Meteo): ${ora.toLowerCase()}${peggiore === ora ? '' : `, poi ${peggiore.toLowerCase()}`}, da ${Math.min(...t)} a ${Math.max(...t)} °C, raffiche fino a ${Math.round(Math.max(...ore.map(o => o.raffica)))} km/h`;
+}
+/** Alba e tramonto di oggi; quando e' gia' buio, quelli di domani. */
+export function testoLuce(adesso: string, luogo: Luogo): string {
+  const oggi = adesso.slice(0, 10), l = luce(oggi, luogo), passato = adesso.slice(11, 16) > l.ultimaLuce;
+  const g = passato ? luce(new Date(Date.parse(`${oggi}T12:00:00Z`) + 86400000).toISOString().slice(0, 10), luogo) : l;
+  return `${passato ? 'Domani: alba' : 'Alba'} ${g.alba}, tramonto ${g.tramonto}, ultima luce ${g.ultimaLuce}`;
+}

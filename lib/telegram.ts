@@ -4,6 +4,8 @@ import { RIFERIMENTI } from './riferimenti';
 import { chiusura, cronologico, presenti, type Ricerca, type Turno } from './dati';
 import { leggi } from './db';
 import { CODICI, nomeMotivo } from './esito';
+import { luogo } from './luogo';
+import { METEO_IGNOTO, testoLuce } from './meteo';
 import { nomeSquadra } from './squadre';
 import { adesso, dataOra, oreTra, riapribile } from './tempo';
 
@@ -68,6 +70,9 @@ export async function bozza(r: Ricerca, t: Turno) {
   const nuovi = eventi.filter(e => e.importante && !e.annullata && (!ultimo[0] || e.quando >= ultimo[0].quando));
   if (nuovi.length) righe.push('', 'Da segnalare:', ...nuovi.map(rigaEvento));
   if (!chiusa) for (const [k, sigla, nome] of RIFERIMENTI) if (mappa(r[k])) righe.push('', `${nome} (${sigla}): ${mappa(r[k])}`);
+  // Le previsioni le chiede il browser, che sostituisce la riga METEO_IGNOTO.
+  const qua = luogo(r);
+  if (!chiusa) righe.push('', METEO_IGNOTO, ...(qua ? [testoLuce(ora, qua)] : []));
   if (!chiusa && t.telefono_pca) righe.push('', `Telefono PCA: ${t.telefono_pca}`);
   return {
     testo: righe.join('\n'),
