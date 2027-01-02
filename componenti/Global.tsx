@@ -25,6 +25,7 @@ export default function Global({ ricerca, aperta, dati, soloStato }: { soloStato
     {aperta && !soloStato && (mio
       ? <>{!s.attivo && <button type="button" onClick={riattiva}>Riattiva collegamento</button>} <button type="button" onClick={() => collega(ricerca)}>Cambia cartella</button> <button type="button" onClick={scollega}>Scollega</button></>
       : <button type="button" onClick={() => collega(ricerca)}>Collega Global</button>)}
+    {aperta && !soloStato && !mio && <span className="nota">Collega la cartella di lavoro Global <strong>AAAAMMGG</strong></span>}
     <span>{dati ? <>Global aggiornato: <strong>{dati.salvato.slice(8, 10)}/{dati.salvato.slice(5, 7)} ore {dati.salvato.slice(11)}</strong> ({dati.file})</> : 'Zone di Global non ancora ricevute.'}</span>
     {dati?.sistema && <span className="datum">Map datum di Global: <strong>{dati.sistema}</strong></span>}
     {aperta && dati?.fermo && <strong className="oltre">Collegamento fermo dalle {dati.visto.slice(11)}</strong>}
