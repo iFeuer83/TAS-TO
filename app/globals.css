@@ -211,3 +211,26 @@ ul.stampe { list-style:none; margin:0; padding:0; } ul.stampe li { display:flex;
 .cercata svg { display:block; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); }
 .allega img { display:block; width:100%; max-width:720px; height:auto; border:1px solid var(--linea); border-radius:6px; margin-top:8px; } .scelta-sfondo { display:flex; flex-wrap:wrap; gap:6px; } .scelta-sfondo button[aria-pressed="true"] { background:#1f4e9c; border-color:#1f4e9c; color:#fff; font-weight:700; } .spunta { display:flex; gap:8px; align-items:center; }
 .spunta input { width:auto; }
+/* Quadro della situazione */
+.quadro-numeri,.quadro-conta,.quadro-squadre { list-style:none; margin:0; padding:0; } .quadro-numeri { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.quadro-numeri li { border:1px solid var(--linea); border-radius:6px; padding:10px 12px; font-size:.95rem; line-height:1.25; } .quadro-numeri strong { display:block; font-size:2.2rem; line-height:1.15; font-variant-numeric:tabular-nums; }
+.quadro-conta li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:7px 0; border-top:1px solid var(--linea); } .quadro-conta strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.quadro-squadre li { display:flex; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--linea); } .quadro-squadre li > span:not(.stato) { flex:1; min-width:0; } .quadro-squadre .stato { text-align:right; }
+.quadro-due { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:16px; align-items:start; } .quadro .cartina { height:55vh; }
+@media (max-width:640px) { .quadro-numeri { grid-template-columns:1fr 1fr; } }
+/* Telefono: le tabelle larghe diventano schede e il menu occupa poco. Solo schermi stretti: PC e stampe non cambiano. */
+@media screen and (max-width:700px) {
+  main { padding:12px 10px 40px; gap:12px; } .scheda,.intestazione { padding:12px; }
+  .riga { padding:6px 10px; gap:6px 12px; } .marchio { font-size:1.05rem; } .marchio img { width:40px; height:40px; }
+  .marchio small:last-child:not(:first-child) { display:none; } .marchio { flex:1 1 200px; } .utente { order:1; } .utente .testo { padding:4px 0; min-height:0; }
+  .riga > :not(.marchio,.utente) { order:2; } .testata .cambia { min-height:0; padding:4px 10px; font-size:.85rem; order:3; } .titolo { font-size:1rem; font-weight:600; flex:1 1 100%; } .relazione { font-size:.85rem; }
+  .testata .meteo-testata { flex-wrap:nowrap; gap:10px; padding:4px 10px; font-size:.9rem; } .testata .meteo-testata svg { width:22px; height:22px; } .ministero { display:none; }
+  .meteo-avvisi { font-size:.9rem; } .cartina .leaflet-control-layers { font-size:.75rem; } .cartina .leaflet-control-layers label { margin:0; }
+  nav { display:grid; grid-template-columns:repeat(5,1fr); gap:2px; padding:0 4px; overflow:visible; } nav > * { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:2px; padding:5px 2px; font-size:.68rem; line-height:1.15; text-align:center; white-space:normal; } nav > [aria-current] { border-radius:6px; }
+  .contatori button { padding:8px 10px; } .contatori strong { font-size:1.8rem; }
+  table.schede,table.schede tbody { display:block; background:none; } table.schede thead { display:none; }
+  table.schede tr { display:block; position:relative; background:#fff; border:1px solid var(--linea); border-radius:6px; padding:10px 12px; margin-bottom:10px; }
+  table.schede td { display:block; border:0; padding:2px 0; background:none; min-width:0; } table.schede td:empty,table.schede td.di-troppo { display:none; }
+  table.schede td[data-t] { display:flex; gap:10px; } table.schede td[data-t]::before { content:attr(data-t); flex:0 0 112px; color:var(--muto); font-size:.86rem; }
+  table.schede tr.controllare { background:#fff7d1; } table.schede tr.oltre { background:#ffeedb; } table.schede tr.non-battuta { background:#fbdcdc; } table.schede tr.partito { opacity:.75; }
+}

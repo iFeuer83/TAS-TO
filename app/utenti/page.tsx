@@ -1,8 +1,9 @@
+import Link from 'next/link';
 import { creaUtente, eliminaUtente, modificaUtente, togliOperatore } from '../azioni';
 import NuoviOperatori from '@/componenti/NuoviOperatori';
 import Modulo from '@/componenti/Modulo';
 import Testata from '@/componenti/Testata';
-import { richiediUtente } from '@/lib/auth';
+import { richiediUtente, RUOLO } from '@/lib/auth';
 import Aggiorna from '@/componenti/Aggiorna';
 import { Collega } from '@/componenti/Telegram';
 import { gruppoScelto } from '@/lib/telegram';
@@ -15,7 +16,7 @@ import { leggi } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export default async function Utenti() {
   const io = await richiediUtente(true);
-  const tutti = await leggi<{ id: number; nome: string; ruolo: string; attivo: number }>('SELECT id, nome, ruolo, attivo FROM utenti ORDER BY nome');
+  const tutti = await leggi<{ id: number; nome: string; ruolo: string; attivo: number }>(`SELECT id, nome, ${RUOLO} ruolo, attivo FROM utenti ORDER BY nome`);
   const limite = adesso(-ORE_RECENTI * 60);
   const [operatori, righe, residui, attive] = await Promise.all([operatoriTas(), daPulire(limite), orfane(limite), leggi<{ comune: string }>("SELECT comune FROM ricerche WHERE stato = 'aperta' AND prova = 0")]);
   return (<><Testata utente={io} /><Aggiorna /><main>
@@ -31,8 +32,8 @@ export default async function Utenti() {
     <Modulo azione={creaUtente} className="scheda" avviso="Utente creato"><h2>Nuovo utente</h2><div className="campi">
       <label>Nome utente <input name="nome" autoComplete="off" required /></label>
       <label>Password <input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
-      <label>Ruolo <select name="ruolo"><option value="operatore">Operatore TAS</option><option value="admin">Admin</option></select></label>
-    </div><button className="primario">Crea utente</button></Modulo>
+      <label>Ruolo <select name="ruolo"><option value="operatore">Operatore TAS</option><option value="visualizzatore">Visualizzatore (solo quadro)</option><option value="admin">Admin</option></select></label>
+    </div><p className="nota">Il visualizzatore vede solo il <Link href="/quadro">quadro della situazione</Link>: numeri, squadre e mappa, senza nomi né telefoni. Non può modificare nulla.</p><button className="primario">Crea utente</button></Modulo>
     <section className="scheda"><h2>Utenti</h2>{tutti.map(u => (
       <div key={u.id} className="utente-riga"><Modulo azione={modificaUtente} className="partenza"><input type="hidden" name="id" value={u.id} />
         <span><strong>{u.nome}</strong><small>{u.ruolo}{!u.attivo && ', disattivato'}{u.nome === 'admin' && ', non eliminabile'}</small></span>

@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { leggi } from './db';
 
-export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' };
+export type Utente = { id: number; nome: string; ruolo: 'operatore' | 'admin' | 'visualizzatore' };
+/** Chi e' in sola lettura non e' mai operatore ne' admin, qualunque cosa dica la colonna ruolo. */
+export const RUOLO = "CASE WHEN sola_lettura = 1 THEN 'visualizzatore' ELSE ruolo END";
 const COOKIE = 'tasto', ORE = 16;
 
 export function creaHash(password: string) {
@@ -39,12 +41,20 @@ export async function utenteCorrente(): Promise<Utente | null> {
   if (parti.length !== 4) return null;
   const [id, scade, imp, sigillo] = parti;
   if (!uguali(firma(`${id}.${scade}.${imp}`), Buffer.from(sigillo, 'hex')) || Number(scade) < Date.now()) return null;
-  const [u] = await leggi<Utente & { hash: string }>('SELECT id, nome, ruolo, hash FROM utenti WHERE id = ? AND attivo = 1', [Number(id)]);
+  const [u] = await leggi<Utente & { hash: string }>(`SELECT id, nome, ${RUOLO} ruolo, hash FROM utenti WHERE id = ? AND attivo = 1`, [Number(id)]);
   return u && impronta(u.hash) === imp ? { id: u.id, nome: u.nome, ruolo: u.ruolo } : null;
 }
+/** Solo per il quadro della situazione: entra chiunque abbia un accesso, anche in sola lettura. */
+export async function richiediLettore(): Promise<Utente> {
+  const u = await utenteCorrente();
+  if (!u) redirect('/login');
+  return u;
+}
+/** Porta di ogni pagina, file e azione del gestionale: chi e' in sola lettura viene sempre rimandato al quadro. */
 export async function richiediUtente(admin = false): Promise<Utente> {
   const u = await utenteCorrente();
   if (!u) redirect('/login');
+  if (u.ruolo === 'visualizzatore') redirect('/quadro');
   if (admin && u.ruolo !== 'admin') redirect('/');
   return u;
 }

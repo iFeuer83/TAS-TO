@@ -425,10 +425,12 @@ export async function risolviPartenza(f: FormData): Promise<Esito> {
 export async function creaUtente(f: FormData): Promise<Esito> {
   const u = await richiediUtente(true);
   const nome = testo(f, 'nome')?.toLowerCase(), password = String(f.get('password') ?? '');
+  const ruolo = String(f.get('ruolo'));
+  if (!['operatore', 'admin', 'visualizzatore'].includes(ruolo)) return { errore: 'Scegli il ruolo.' };
   if (!nome) return { errore: 'Manca il nome utente.' };
   if (password.length < 8) return { errore: 'La password deve avere almeno 8 caratteri.' };
   if ((await leggi('SELECT 1 FROM utenti WHERE nome = ?', [nome])).length) return { errore: 'Esiste già un utente con questo nome.' };
-  await scrivi([{ sql: 'INSERT INTO utenti (nome, hash, ruolo) VALUES (?,?,?)', args: [nome, creaHash(password), f.get('ruolo') === 'admin' ? 'admin' : 'operatore'] }, traccia(u, 'utente creato', nome)]);
+  await scrivi([{ sql: 'INSERT INTO utenti (nome, hash, ruolo, sola_lettura) VALUES (?,?,?,?)', args: [nome, creaHash(password), ruolo === 'admin' ? 'admin' : 'operatore', ruolo === 'visualizzatore' ? 1 : 0] }, traccia(u, 'utente creato', nome, { ruolo })]);
   aggiorna();
 }
 export async function eliminaUtente(f: FormData): Promise<Esito> {

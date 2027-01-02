@@ -37,16 +37,16 @@ export default async function Riepilogo({ params, searchParams }: { params: Prom
     </div>
     <SceltaTurno turni={turni} turno={t} base={`/ricerca/${r.id}/riepilogo`} />
     <p className="solo-schermo"><Stampa /></p>
-    <div className="scorri"><table className="gestionale riepilogo">
+    <div className="scorri"><table className="gestionale riepilogo schede">
       <thead><tr><th rowSpan={2} className="solo-schermo situazione">Situazione</th><th rowSpan={2}>Data</th><th rowSpan={2} className="sigla">Sigla squadra</th><th rowSpan={2}>Mission</th><th colSpan={2}>Stato</th><th rowSpan={2}>Unità</th><th colSpan={2}>GPS</th><th colSpan={2}>Radio</th><th rowSpan={2} className="capo-squadra">Team leader</th><th rowSpan={2}>Ente / Amm.</th><th colSpan={4}>Orari</th><th rowSpan={2} className="note-col">Note</th></tr>
         <tr><th>Aperto</th><th>Chiuso</th><th>Sigle</th><th>Tot.</th><th>ID TL</th><th>Tot.</th>{TAPPE.map(([k, n]) => <th key={k}>{n}</th>)}</tr></thead>
       <tbody>{tutte.map(s => { const c = s.componenti; return (
         <tr key={s.id} className={s.rientro && s.esito === 'non battuta' ? 'non-battuta' : oltreLimite(s, ora) ? 'oltre' : ''}>
           <td className="solo-schermo situazione"><Stato s={s} adesso={ora} />{r.stato === 'aperta' && <Tappa s={s} ricercaId={r.id} />}</td>
-          <td className="num">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td className="num"><span className="spec"><Icona di={s.tipo} lato={28} /><strong>{nomeSquadra(s)}</strong></span></td><td>{s.missione}</td>
-          <td>{s.uscita ? 'X' : ''}</td><td>{s.rientro ? 'X' : ''}</td><td>{c.length}</td>
-          <td>{c.filter(x => x.gps).map(x => nomeGps(x.gps)).join(', ')}</td><td>{c.filter(x => x.gps).length}</td><td>{c[0]?.radio}</td><td>{c.filter(x => x.radio).length}</td>
-          <td>{c[0]?.nominativo}</td><td>{c[0]?.ente}</td>{TAPPE.map(([k]) => <td key={k} className="num">{oraBreve(s[k], t.inizio)}</td>)}<td>{s.note}</td>
+          <td className="num di-troppo">{s.uscita ? dataOra(s.uscita).slice(0, 10) : ''}</td><td className="num"><span className="spec"><Icona di={s.tipo} lato={28} /><strong>{nomeSquadra(s)}</strong></span></td><td data-t="Mission">{s.missione}</td>
+          <td className="di-troppo">{s.uscita ? 'X' : ''}</td><td className="di-troppo">{s.rientro ? 'X' : ''}</td><td data-t="Unità">{c.length}</td>
+          <td data-t="GPS">{c.filter(x => x.gps).map(x => nomeGps(x.gps)).join(', ')}</td><td className="di-troppo">{c.filter(x => x.gps).length}</td><td data-t="Radio TL">{c[0]?.radio}</td><td className="di-troppo">{c.filter(x => x.radio).length}</td>
+          <td data-t="Team leader">{c[0]?.nominativo}</td><td data-t="Ente">{c[0]?.ente}</td>{TAPPE.map(([k, n]) => <td key={k} data-t={n} className="num">{oraBreve(s[k], t.inizio)}</td>)}<td data-t="Note">{s.note}</td>
         </tr>); })}
         {!tutte.length && <tr><td colSpan={18} className="vuoto">Nessuna squadra in questo turno.</td></tr>}</tbody></table></div>
   </main></>);

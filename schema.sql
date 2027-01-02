@@ -69,3 +69,6 @@ ALTER TABLE localizzazioni ADD COLUMN vista TEXT;
 
 -- Posizione dell'Unita' di Comando Locale.
 ALTER TABLE ricerche ADD COLUMN ucl TEXT;
+
+-- Utente visualizzatore: vede solo il quadro della situazione, qualunque sia il ruolo.
+ALTER TABLE utenti ADD COLUMN sola_lettura INTEGER NOT NULL DEFAULT 0;

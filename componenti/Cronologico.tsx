@@ -42,10 +42,10 @@ export default function Cronologico({ eventi, nomi, ricercaId, ora, bloccato }: 
       <input type="search" placeholder="Cerca negli eventi" aria-label="Cerca negli eventi" value={cerca} onChange={e => setCerca(e.target.value)} />
       <select aria-label="Giorno" value={giorno} onChange={e => setGiorno(e.target.value)}><option value="">Tutti i giorni</option>{giorni.map(g => <option key={g} value={g}>{dataOra(g)}</option>)}</select>
       <Stampa /><a className="bottone" href={`/ricerca/${ricercaId}/cronologico/csv`}>Esporta per Excel</a></div>
-    <div className="scorri"><table className="gestionale cronologico">
+    <div className="scorri"><table className="gestionale cronologico schede">
       <thead><tr><th>Data</th><th>Ora</th><th>Chi</th><th>Come<small>P = di persona<br />T = telefono<br />R = radio</small></th><th>Informazioni - Evento</th><th>Coordinate<small>(map datum WGS 84)</small></th><th className="solo-schermo"></th></tr></thead>
       <tbody>{viste.map(e => <tr key={e.id} className={e.annullata ? 'annullata' : ''}>
-        <td className="num">{dataOra(e.quando).slice(0, 10)}</td><td className="num"><strong>{e.quando.slice(11)}</strong></td><td>{e.chi}</td><td>{e.come}</td><td className="testo-evento">{e.evento}{e.origine && <small className="solo-schermo">registrato in automatico</small>}</td><td className="cella-coordinate"><MostraCoordinate valore={unite(e)} /></td>
+        <td data-t="Data" className="num">{dataOra(e.quando).slice(0, 10)}</td><td data-t="Ora" className="num"><strong>{e.quando.slice(11)}</strong></td><td data-t="Chi">{e.chi}</td><td data-t="Come">{e.come}</td><td className="testo-evento">{e.evento}{e.origine && <small className="solo-schermo">registrato in automatico</small>}</td><td className="cella-coordinate"><MostraCoordinate valore={unite(e)} /></td>
         <td className="solo-schermo">{!bloccato && (e.annullata ? 'Annullata' : <button onClick={() => setAperto(e)} aria-label={`Modifica evento delle ${e.quando.slice(11)}`}>Modifica</button>)}</td></tr>)}
         {!viste.length && <tr><td colSpan={7} className="vuoto">{eventi.length ? 'Nessun evento corrisponde alla ricerca.' : 'Nessun evento registrato.'}</td></tr>}</tbody></table></div>
     <dialog ref={finestra} onClose={() => setAperto(null)} aria-label="Modifica evento">{aperto && <>
