@@ -71,7 +71,7 @@ var TAS_ENTI = ['ALTRI', 'Civili', 'Capitaneria di Porto', 'Comunità Montana', 
 
 var TAS_SPEC = ['ALTRI', 'DTS / ROS', 'TLC', 'SA', 'SAF', 'Portuali', 'SAPR', 'TAS 2', 'TAS 1',
   'Fluviali', 'Fluviali VVF', 'Elicottero', 'Elicottero VVF', 'Sommozzatori', 'Sommozzatori VVF',
-  'Cinofili', 'Cinofili VVF', 'Unità SAR'];
+  'Cinofili', 'Cinofili VVF', 'Unità SAR', 'GOS', 'RECS', 'AIB'];
 
 var TAS_TRADUZIONI = [
   ['ente', 'Altro', 'ALTRI'],
@@ -82,7 +82,22 @@ var TAS_TRADUZIONI = [
   ['spec', 'SAPR/UAS Altro ente', 'SAPR'],
   ['spec', 'SAF VV.F.', 'SAF'],
   ['spec', 'Cinofilo altro ente', 'Cinofili'],
-  ['spec', 'Unità SAR (soccorritore generico)', 'Unità SAR']
+  ['spec', 'Unità SAR (soccorritore generico)', 'Unità SAR'],
+  ['spec', 'Unità VV.F. (generico)', 'Unità SAR'],
+  ['spec', 'Cinofilo VV.F.', 'Cinofili VVF'],
+  ['spec', 'Fluviale VV.F.', 'Fluviali VVF'],
+  ['spec', 'SA VV.F.', 'SA'],
+  ['spec', 'TAS 2 VV.F.', 'TAS 2'],
+  ['spec', 'DTS/DOS VV.F.', 'DTS / ROS'],
+  ['spec', 'Drago VV.F.', 'Elicottero VVF'],
+  ['spec', 'Sommozzatore VV.F.', 'Sommozzatori VVF'],
+  ['spec', 'Elicottero altro ente', 'Elicottero'],
+  ['spec', 'Fluviale altra organizzazione', 'Fluviali'],
+  ['spec', 'Sommozzatore Altra organizzazione', 'Sommozzatori'],
+  ['spec', 'TLC VV.F.', 'TLC'],
+  ['spec', 'RECS VV.F.', 'RECS'],
+  ['spec', 'AIB VV.F.', 'AIB'],
+  ['spec', 'GOS VV.F.', 'GOS']
 ];
 
 /* ---------- Funzioni da eseguire ---------- */

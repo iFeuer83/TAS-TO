@@ -47,7 +47,7 @@ const DISEGNI: Record<string, ReactNode> = {
 /** Dalla sigla di squadra o dalla specializzazione al disegno. */
 const VOCI: Record<string, string> = {
   SA: 'salvagente', PORTO: 'ancora', SAPR: 'drone', SMZ: 'maschera', FLU: 'gommone', SAF: 'moschettone', ELI: 'elicottero', CINO: 'cane', SAR: 'soccorritore',
-  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', ALTRI: 'civile',
+  'UNITÀ SAR': 'soccorritore', PORTUALI: 'ancora', TLC: 'antenna', 'TAS 1': 'mappa', 'TAS 2': 'mappa', 'DTS / ROS': 'casco', GOS: 'casco', RECS: 'casco', AIB: 'casco', ALTRI: 'civile',
   SOMMOZZATORI: 'maschera', FLUVIALI: 'gommone', ELICOTTERO: 'elicottero', CINOFILI: 'cane'
 };
 export default function Icona({ di, lato = 28 }: { di?: string | null; lato?: number }) {
