@@ -44,6 +44,11 @@ async function disegna(d: DatiFoto, sfondo: Sfondo, vista: Vista) {
   const vicino = (p: { lat: number; lon: number }) => !zone.length || zone.some(([lat, lon]) => Math.hypot(lat - p.lat, (lon - p.lon) * Math.cos(lat * Math.PI / 180)) < 0.045);
   const fuori = punti.filter(p => !vicino(p)).map(p => p.sigla);
   const inquadra: [number, number][] = [...zone, ...punti.filter(vicino).map(p => [p.lat, p.lon] as [number, number])];
+  // Senza zone si inquadra tutto il cerchio di 1 km: con il solo punto l'immagine ci starebbe dentro e il bordo non si vedrebbe.
+  if (!zone.length) for (const p of punti.filter(p => p.sigla === 'UPN' || p.sigla === 'PUA')) {
+    const dLat = 1000 / 111320, dLon = dLat / Math.cos(p.lat * Math.PI / 180);
+    inquadra.push([p.lat - dLat, p.lon - dLon], [p.lat + dLat, p.lon + dLon]);
+  }
   if (!inquadra.length && d.centro) inquadra.push(d.centro);
   if (!inquadra.length) return null;
   const xs = inquadra.map(p => inX(p[1])), ys = inquadra.map(p => inY(p[0]));
